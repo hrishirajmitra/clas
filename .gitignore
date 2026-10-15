@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# data and outputs are regenerated, never committed
+data/
+generations/
+activations/
+*.pt
+*.safetensors
+*.bin
+
+# cluster logs
+logs/
+slurm-*.out
+
+# secrets
+.env
+*.pass
