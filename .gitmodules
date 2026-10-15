@@ -1,0 +1,3 @@
+[submodule "third_party/CLaS-SemEval-2027"]
+	path = third_party/CLaS-SemEval-2027
+	url = https://github.com/d-gurgurov/CLaS-SemEval-2027
