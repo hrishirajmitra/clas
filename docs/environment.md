@@ -4,9 +4,11 @@ Notes from setting this project up. Checked 11 Nov 2026.
 
 ## Hardware and limits
 - Partition `u22`, account `research`, QoS `medium`: up to 4 GPUs, 40 CPUs, 125 GB RAM, 4-day wall time.
-- Nodes carry 3-4 GPUs of 11 GB each, a mix of RTX 2080 Ti and GTX 1080 Ti (job 70141 landed on a 1080 Ti).
-  Neither supports bf16 or FlashAttention 2, and the 1080 Ti (Pascal) has no tensor cores, so fp16 is slow
-  there. Request a GPU type with `--gres` or constraints if throughput matters. Load models in fp16.
+- Nodes carry 3-4 GPUs of 11 GB each. About 45 nodes are tagged with the Slurm feature `2080ti`
+  (use `--constraint=2080ti`); the other ~31 are untagged. The one untagged node I ran on (gnode004) had a
+  GTX 1080 Ti, so untagged nodes are probably older cards (inferred from a single sample).
+  Neither card supports bf16 or FlashAttention 2, and the 1080 Ti (Pascal) has no tensor cores, so fp16
+  is slow there. Load models in fp16.
 - Llama-3.1-8B is ~16 GB in fp16, so it needs 2 GPUs (`device_map="auto"`). tiny-aya fits on one.
 - The organisers evaluate on A100/H100, so nothing in the method may depend on the 2-GPU split.
 
