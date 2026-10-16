@@ -8,7 +8,7 @@
 #SBATCH -t 00:20:00
 #SBATCH -o logs/%x-%j.out
 set -euo pipefail
-cd "$(dirname "$0")/../.."
+cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
 python -m pytest -q
