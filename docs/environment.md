@@ -1,6 +1,6 @@
 # Running on Ada (IIIT-H HPC)
 
-Notes from setting this project up. Checked 11 Nov 2026.
+Notes from setting this project up on the cluster.
 
 ## Hardware and limits
 - Partition `u22`, account `research`, QoS `medium`: up to 4 GPUs, 40 CPUs, 125 GB RAM, 4-day wall time.
