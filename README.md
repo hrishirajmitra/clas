@@ -13,7 +13,8 @@ relevance (OR, LLM judge) and their harmonic mean (LSS).
 
 Early setup. Nothing here has produced a steering result yet.
 
-- [ ] Residual-stream steering hooks, model loading, deterministic chat generation
+- [x] Residual-stream steering hooks (4 unit tests pass on Ada)
+- [ ] Model loading and deterministic chat generation
 - [ ] Prompt baseline reproduced with the official evaluator
 - [ ] Difference-of-means steering vectors from FLORES-200
 - [ ] Layer and strength sweeps on CLaS-Bench

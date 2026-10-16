@@ -4,7 +4,9 @@ Notes from setting this project up. Checked 11 Nov 2026.
 
 ## Hardware and limits
 - Partition `u22`, account `research`, QoS `medium`: up to 4 GPUs, 40 CPUs, 125 GB RAM, 4-day wall time.
-- Nodes carry 3-4 RTX 2080 Ti (11 GB, no bf16, no FlashAttention 2). Load models in fp16.
+- Nodes carry 3-4 GPUs of 11 GB each, a mix of RTX 2080 Ti and GTX 1080 Ti (job 70141 landed on a 1080 Ti).
+  Neither supports bf16 or FlashAttention 2, and the 1080 Ti (Pascal) has no tensor cores, so fp16 is slow
+  there. Request a GPU type with `--gres` or constraints if throughput matters. Load models in fp16.
 - Llama-3.1-8B is ~16 GB in fp16, so it needs 2 GPUs (`device_map="auto"`). tiny-aya fits on one.
 - The organisers evaluate on A100/H100, so nothing in the method may depend on the 2-GPU split.
 
