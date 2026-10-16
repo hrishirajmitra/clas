@@ -20,13 +20,16 @@ Notes from setting this project up on the cluster.
   Build it with `scripts/slurm/setup_env.sh` on a compute node.
 
 ## Storage
-- Home quota is 50 GB and nearly full. Large files go to `/share1/<user>`.
-- `/share1` has a 100 GB space quota and a ~3000 file quota. Keep activations and results as a few large
-  files, and never put a venv there.
-- `HF_HOME=/share1/<user>/hf` (set in `scripts/slurm/env.sh`). The Hugging Face token lives there too.
+- **Compute nodes do not mount `/share1`.** It is visible only from the login node, so nothing a job needs
+  can live there. (Found out the hard way: a job failed with `No such file or directory: '/share1/...'`.)
+- Home is 50 GB and shared by everything, so keep it for small artefacts: data (`~/clas-data`), cached
+  activations and generations (`~/clas-out`), and the venv.
+- Models go to the node-local `/ssd_scratch/$USER/hf` (writable, ~880 GB per node). Jobs download them on
+  first use (the nodes can reach huggingface.co) and reuse them if a later job lands on the same node.
+- The Hugging Face token is read from `~/.cache/huggingface/token` (mode 600) via `HF_TOKEN_PATH`.
+- `/data3/u22` is shared across nodes but read-only for users.
+- Llama-3.1-8B: download without `original/` (the `.pth` copy is 16 GB and unused).
 
 ## Network
-- Login node reaches huggingface.co. Not yet verified for compute nodes, so download models from the
-  login node.
-- tiny-aya: ~6.7 GB, 18 files. Llama-3.1-8B: download without `original/` (the `.pth` copy is 16 GB
-  and unused) to save space and files.
+- Compute nodes can reach huggingface.co and PyPI, so jobs can download models and install packages.
+- tiny-aya is ~6.7 GB (18 files); Llama-3.1-8B is ~16 GB without `original/`.
