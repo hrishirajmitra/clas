@@ -3,6 +3,7 @@
 #SBATCH -p u22
 #SBATCH -A research
 #SBATCH --gres=gpu:1
+#SBATCH --constraint=2080ti
 #SBATCH -c 4
 #SBATCH --mem=16G
 #SBATCH -t 00:20:00

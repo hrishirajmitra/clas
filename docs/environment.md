@@ -4,11 +4,12 @@ Notes from setting this project up on the cluster.
 
 ## Hardware and limits
 - Partition `u22`, account `research`, QoS `medium`: up to 4 GPUs, 40 CPUs, 125 GB RAM, 4-day wall time.
-- Nodes carry 3-4 GPUs of 11 GB each. About 45 nodes are tagged with the Slurm feature `2080ti`
-  (use `--constraint=2080ti`); the other ~31 are untagged. The one untagged node I ran on (gnode004) had a
-  GTX 1080 Ti, so untagged nodes are probably older cards (inferred from a single sample).
-  Neither card supports bf16 or FlashAttention 2, and the 1080 Ti (Pascal) has no tensor cores, so fp16
-  is slow there. Load models in fp16.
+- Nodes carry 3-4 GPUs of 11 GB each. About 45 nodes are tagged with the Slurm feature `2080ti`; the other
+  ~31 are untagged, and the one I landed on (gnode004/006) had a GTX 1080 Ti (inferred from a few samples).
+- **Always submit GPU jobs with `--constraint=2080ti`.** The installed PyTorch (2.10.0+cu128) ships kernels
+  for sm_70 and newer only, so on a Pascal GTX 1080 Ti (sm_61) it fails with
+  `CUDA error: no kernel image is available for execution on the device`. The 2080 Ti (sm_75) works.
+- No bf16 and no FlashAttention 2 on these cards: load models in fp16.
 - Llama-3.1-8B is ~16 GB in fp16, so it needs 2 GPUs (`device_map="auto"`). tiny-aya fits on one.
 - The organisers evaluate on A100/H100, so nothing in the method may depend on the 2-GPU split.
 
