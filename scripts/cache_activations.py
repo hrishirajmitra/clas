@@ -33,6 +33,8 @@ def main() -> int:
     for code in args.langs:
         texts = read_lines(args.data_dir / "train" / f"{code}.txt", args.num_sentences)
         means[code] = mean_activations(model, tok, texts, args.batch_size, args.max_length)
+        if not torch.isfinite(means[code]).all():
+            raise FloatingPointError(f"non-finite activations for {code}; check dtype overflow")
         print(f"{code}: {len(texts)} sentences, shape {tuple(means[code].shape)}", flush=True)
 
     args.out.mkdir(parents=True, exist_ok=True)

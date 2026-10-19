@@ -24,7 +24,8 @@ def main() -> int:
     p.add_argument("--model", default="tiny-aya")
     p.add_argument("--track", default="t1", choices=["t1", "t2", "t3"])
     p.add_argument("--t3-target", default="ja", choices=L.T3_TARGETS)
-    p.add_argument("--acts", type=Path, required=True, help="file from cache_activations.py")
+    p.add_argument("--acts", type=Path, required=True,
+                   help="file from cache_activations.py, or the directory holding <model>.pt")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("generations"))
     p.add_argument("--layers", type=int, nargs="+", required=True)
@@ -43,9 +44,9 @@ def main() -> int:
         pairs = [pr for pr in pairs if pr in keep]
     sources = sorted({s for s, _ in pairs})
     questions = load_questions(args.data_dir / "validation", sources, args.num_questions)
-    means = torch.load(args.acts)
-
     model_id = resolve(args.model)
+    acts = args.acts / f"{model_id.split('/')[-1]}.pt" if args.acts.is_dir() else args.acts
+    means = torch.load(acts)
     layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
     configs = [("baseline", [], 0.0)] if 0.0 in args.strengths else []
     configs += [(f"diffmean_L{'-'.join(map(str, ls))}_s{st:g}", ls, st)

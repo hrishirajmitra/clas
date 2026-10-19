@@ -8,8 +8,9 @@
 #SBATCH --mem=24G
 #SBATCH -t 01:30:00
 #SBATCH -o logs/%x-%j.out
-# Cache per-language mean activations for a small model.
+# Cache per-language mean activations.
 # Usage: sbatch scripts/slurm/cache.sbatch [model]
+# An 8B model in fp16 needs two cards: add --gres=gpu:2 --mem=40G on the sbatch command line.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh

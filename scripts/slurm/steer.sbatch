@@ -8,10 +8,11 @@
 #SBATCH --mem=24G
 #SBATCH -t 02:00:00
 #SBATCH -o logs/%x-%j.out
-# Steered generation with a small model; extra arguments go to run_steering.py.
+# Steered generation; extra arguments go to run_steering.py.
 # Usage: sbatch scripts/slurm/steer.sbatch --model tiny-aya --track t1 --layers 18 ...
+# An 8B model in fp16 needs two cards: add --gres=gpu:2 --mem=40G on the sbatch command line.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
 python scripts/run_steering.py --data-dir "$CLAS_DATA" --out "$CLAS_OUT/generations" \
-    --acts "$CLAS_OUT/acts/tiny-aya-global.pt" "$@"
+    --acts "$CLAS_OUT/acts" "$@"
