@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cache mean per-layer activations for each language (FLORES-200 sentences).
+"""Cache mean per-layer activations for each language (FLORES+ sentences).
 
 python scripts/cache_activations.py --model tiny-aya --data-dir $CLAS_DATA
 Writes one file: <out>/<model>.pt  ({code: (n_layers, hidden) tensor, ...}).

@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-eval = ["fasttext-wheel>=0.9.2"]
+eval = ["fasttext-numpy2-wheel"]  # the stock wheel breaks on numpy>=2
 dev = ["pytest"]
 
 [tool.setuptools.packages.find]

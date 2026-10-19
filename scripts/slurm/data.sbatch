@@ -6,7 +6,7 @@
 #SBATCH --mem=8G
 #SBATCH -t 00:30:00
 #SBATCH -o logs/%x-%j.out
-# Fetch FLORES-200 (train) and CLaS-Bench (validation) with the official script.
+# Fetch FLORES+ (train) and CLaS-Bench (validation) with the official script.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
