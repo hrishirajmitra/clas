@@ -1,0 +1,36 @@
+# Leaderboard and reference numbers
+
+## Shared-task leaderboard
+None published. The task page, the SemEval task index and the starter-kit repository link to no
+CodaBench, CodaLab or Hugging Face leaderboard. Ranking will come from the organisers running the
+submitted code, so there may never be a live board. Re-check when submissions open.
+
+- Task page: https://clas-semeval2027.github.io/clas.semeval2027/task/
+- Starter kit: https://github.com/d-gurgurov/CLaS-SemEval-2027
+
+## Reference numbers from the CLaS-Bench paper
+Source: https://arxiv.org/abs/2601.08331 (averages over 32 languages, Llama-3.1-8B-Instruct).
+These are on the paper's benchmark setup, not on the shared-task validation or test sets, and the
+paper's second model is Aya-Expanse-8B, so nothing here applies to tiny-aya-global.
+
+| method | LFS | OR | LSS |
+|---|---:|---:|---:|
+| Prompting baseline I  | 54.8 | 88.5 | 67.7 |
+| Prompting baseline II | 53.5 | 90.4 | 67.3 |
+| DiffMean (layer 20, strength 5.0) | 83.5 | 85.5 | **84.5** |
+| LAPE neurons | 80.2 | 80.0 | 80.1 |
+| Probe | 34.0 | 85.2 | 48.6 |
+| SAE-DiffMean | 29.5 | 74.3 | 42.3 |
+| LDA | 13.9 | 79.3 | 23.6 |
+| PCA | 48.6 | 8.9 | 15.1 |
+
+Reading: DiffMean is the method to beat on Llama, with LAPE close behind; the gap to close is in
+LFS without giving up relevance. The paper's strength scale may be normalised differently from
+ours, so "5.0" is not directly comparable to the strengths in `results.md`.
+
+## Rules that constrain the method
+- No target-language instruction in the user or system prompt; representation-level interventions only.
+- Only Llama-3.1-8B-Instruct and tiny-aya-global.
+- Two test submissions and one final submission per track; the final one sets the ranking.
+- Submission is code plus requirements, run by the organisers on their own GPUs.
+- The prompting baseline is for reference and is not ranked.
