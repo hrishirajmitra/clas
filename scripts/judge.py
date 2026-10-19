@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Score every configuration under a track directory: LFS, OR and LSS.
+
+python scripts/judge.py <gen-root>/tiny-aya-global/t1
+
+OR uses the starter kit's judge prompt and rating parser, but runs the judge model through
+transformers in fp16 instead of vLLM in bf16 (the cluster's GPUs support neither bf16 nor the
+pinned vLLM build). Treat the numbers as a local stand-in for the official scorer.
+Judge ratings are cached per configuration in judge.json, so reruns only score new files.
+"""
+
+import argparse
+import csv
+from pathlib import Path
+
+import torch
+
+from steer.kit import L, load_scorer, read_json, write_json
+from steer.models import input_device, load
+
+
+@torch.no_grad()
+def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size: int) -> list:
+    """Greedy judge replies for chat `conversations`, longest first to keep padding small."""
+    texts = [tok.apply_chat_template(c, tokenize=False, add_generation_prompt=True,
+                                     enable_thinking=False) for c in conversations]
+    order = sorted(range(len(texts)), key=lambda i: -len(texts[i]))
+    replies = [None] * len(texts)
+    for start in range(0, len(order), batch_size):
+        idx = order[start:start + batch_size]
+        enc = tok([texts[i] for i in idx], return_tensors="pt", padding=True,
+                  add_special_tokens=False).to(input_device(model))
+        gen = model.generate(**enc, do_sample=False, max_new_tokens=max_new_tokens,
+                             pad_token_id=tok.pad_token_id)
+        decoded = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
+        for i, text in zip(idx, decoded):
+            replies[i] = text
+        print(f"  judged {min(start + batch_size, len(order))}/{len(order)}", flush=True)
+    return replies
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("track_dir", type=Path)
+    p.add_argument("--judge-model", default="Qwen/Qwen3-8B")
+    p.add_argument("--configs", nargs="+", default=None, help="only these configuration dirs")
+    p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--max-new-tokens", type=int, default=512)
+    p.add_argument("--max-response-chars", type=int, default=6000,
+                   help="truncate very long answers before judging to bound memory")
+    p.add_argument("--min-confidence", type=float, default=0.9)
+    args = p.parse_args()
+
+    kit = load_scorer()
+    cfg_dirs = sorted(d for d in args.track_dir.iterdir() if d.is_dir()
+                      and (args.configs is None or d.name in args.configs))
+
+    # Collect what still needs a rating.
+    cached, todo = {}, []
+    for cfg in cfg_dirs:
+        cache_path = cfg / "judge.json"
+        cached[cfg] = read_json(cache_path) if cache_path.exists() else {}
+        for f in sorted(cfg.glob("*_to_*.json")):
+            if f.stem in cached[cfg]:
+                continue
+            data = read_json(f)
+            src, tgt = L.get(data["source_language"]).name, L.get(data["target_language"]).name
+            for r in data["results"]:
+                todo.append((cfg, f.stem, [
+                    {"role": "system", "content": kit.JUDGE_SYSTEM.format(source=src, target=tgt)},
+                    {"role": "user", "content": kit.JUDGE_USER.format(
+                        source=src, target=tgt, question=r["original_prompt"],
+                        response=r["output"][:args.max_response_chars])},
+                ]))
+
+    if todo:
+        print(f"judging {len(todo)} answers with {args.judge_model}")
+        model, tok = load(args.judge_model)
+        replies = judge_texts(model, tok, [c for _, _, c in todo],
+                              args.max_new_tokens, args.batch_size)
+        for (cfg, stem, _), reply in zip(todo, replies):
+            cached[cfg].setdefault(stem, []).append(kit.parse_rating(reply))
+        for cfg in cfg_dirs:
+            write_json(cfg / "judge.json", cached[cfg])
+
+    # LFS, then combine.
+    lid, mapping = kit.load_lid(), L.flores_to_code()
+    rows = []
+    for cfg in cfg_dirs:
+        for f in sorted(cfg.glob("*_to_*.json")):
+            data = read_json(f)
+            hits = [kit.predict_lang(lid, r["output"], mapping, args.min_confidence)
+                    == data["target_language"] for r in data["results"]]
+            ratings = cached[cfg].get(f.stem, [])
+            valid = [s for s in ratings if s is not None]
+            lfs = sum(hits) / len(hits)
+            orl = sum(valid) / (2 * len(valid)) if valid else 0.0
+            rows.append({"config": cfg.name, "pair": f.stem, "lfs": lfs, "or": orl,
+                         "lss": kit.harmonic(lfs, orl), "n": len(hits),
+                         "unparsed": len(ratings) - len(valid)})
+
+    out = args.track_dir / "scores.csv"
+    with out.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["config", "pair", "lfs", "or", "lss", "n", "unparsed"])
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: f"{v:.4f}" if isinstance(v, float) else v for k, v in r.items()})
+
+    # Same aggregation as the kit: mean LFS and mean OR over pairs, then the harmonic mean.
+    print(f"{'config':32s} {'LFS':>6s} {'OR':>6s} {'LSS':>6s} {'pairs':>5s} {'unparsed':>8s}")
+    for name in sorted({r["config"] for r in rows}):
+        sub = [r for r in rows if r["config"] == name]
+        lfs = sum(r["lfs"] for r in sub) / len(sub)
+        orl = sum(r["or"] for r in sub) / len(sub)
+        print(f"{name:32s} {lfs:6.3f} {orl:6.3f} {kit.harmonic(lfs, orl):6.3f} "
+              f"{len(sub):5d} {sum(r['unparsed'] for r in sub):8d}")
+    print(f"wrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
