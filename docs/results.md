@@ -65,3 +65,46 @@ Observations:
   rank further improvements. Low-resource targets and the larger model are the next dev sets.
 
 Caveat: answers are capped at 128 tokens, which makes relevance easier to keep than at full length.
+
+## Llama-3.1-8B-Instruct, difference-of-means steering, T1 subset
+
+Same setup and six pairs as the tiny-aya sweep above (500 sentences per language, single layer,
+all positions, 128 new tokens, 10 questions per pair), model split over two GPUs in fp16.
+LFS from fastText, OR from the local judge; one or two ratings failed to parse in two of the
+strength-4 cells.
+
+| layer | s=1 LFS / OR / LSS | s=2 LFS / OR / LSS | s=4 LFS / OR / LSS |
+|------:|:-------------------|:-------------------|:-------------------|
+| 4  | 0.783 / 0.608 / 0.685 | 0.800 / 0.433 / 0.562 | 0.533 / 0.092 / 0.156 |
+| 8  | 0.817 / 0.908 / 0.860 | 0.783 / 0.458 / 0.578 | 0.333 / 0.000 / 0.000 |
+| 12 | 0.867 / 0.908 / 0.887 | 0.633 / 0.442 / 0.520 | 0.167 / 0.025 / 0.043 |
+| 16 | 0.900 / 0.933 / 0.916 | 0.533 / 0.467 / 0.498 | 0.133 / 0.000 / 0.000 |
+| 20 | 0.983 / 0.967 / **0.975** | 0.567 / 0.292 / 0.385 | 0.333 / 0.000 / 0.000 |
+| 24 | 0.917 / 0.925 / 0.921 | 0.517 / 0.350 / 0.417 | 0.067 / 0.000 / 0.000 |
+
+Unsteered baseline: LFS 0.000, OR 0.975.
+
+Observations:
+- Layer 20 at strength 1 is best, the same layer the benchmark paper selected.
+- Unlike tiny-aya, this model does not tolerate overshooting: at strength 2 and above answers
+  collapse into repeated tokens, and both LFS and OR fall. The usable strength range is narrow.
+- The judge gives near-zero relevance to the collapsed outputs, which is the check that it is not
+  rating everything as good.
+- At strength 1 many answers open in the source language and switch within the first sentence,
+  and one Japanese run drifted into Korean. LFS and the judge barely penalise this, so the
+  scores overstate quality for those answers.
+- A finer strength grid around 1 is needed; 1, 2, 4 was too coarse for this model.
+
+## tiny-aya-global, T2 low-resource subset (LFS only so far)
+
+Ten pairs, one per low-resource target: en>mt, ar>sw, fr>th, hi>fa, zh>uk, ko>tr, de>cs, es>el,
+ja>vi, ru>no. Same settings as above.
+
+| layer | s=1 | s=2 |
+|------:|----:|----:|
+| 8  | 0.960 | 0.900 |
+| 12 | 0.940 | **1.000** |
+| 16 | 0.990 | 0.990 |
+
+Unsteered baseline: 0.000. Low-resource targets are not harder than high-resource ones for this
+model as far as language forcing goes; relevance is still to be judged.
