@@ -7,14 +7,21 @@ from .models import input_device
 
 
 @torch.no_grad()
-def layer_sums(model, input_ids, attention_mask):
+def layer_sums(model, input_ids, attention_mask, skip_first: bool = False):
     """Sum of each layer's output hidden state over non-pad tokens.
 
     Returns (sums, count): sums has shape (n_layers, hidden), float32 on CPU,
-    and count is the number of non-pad tokens that contributed.
+    and count is the number of tokens that contributed. With `skip_first` the first
+    real token of every sequence (the BOS token) is left out: its state has a very
+    different norm from ordinary tokens, and its share of a mean depends on how long
+    a language's sentences tokenise.
     """
     layers = decoder_layers(model)
     mask = attention_mask.bool()
+    if skip_first:
+        first = mask.int().argmax(dim=1)  # index of the first real token (handles either padding side)
+        mask = mask.clone()
+        mask[torch.arange(mask.shape[0]), first] = False
     sums = [None] * len(layers)
     handles = []
 
@@ -37,7 +44,7 @@ def layer_sums(model, input_ids, attention_mask):
 
 
 def mean_activations(model, tok, texts: list, batch_size: int = 16,
-                     max_length: int = 128) -> torch.Tensor:
+                     max_length: int = 128, skip_first: bool = False) -> torch.Tensor:
     """Mean residual-stream activation per layer over all tokens of `texts`.
 
     Returns a (n_layers, hidden) float32 tensor.
@@ -46,7 +53,7 @@ def mean_activations(model, tok, texts: list, batch_size: int = 16,
     for i in range(0, len(texts), batch_size):
         enc = tok(texts[i:i + batch_size], return_tensors="pt", padding=True,
                   truncation=True, max_length=max_length)
-        sums, n = layer_sums(model, enc["input_ids"], enc["attention_mask"])
+        sums, n = layer_sums(model, enc["input_ids"], enc["attention_mask"], skip_first)
         total = sums if total is None else total + sums
         count += n
     return total / count
