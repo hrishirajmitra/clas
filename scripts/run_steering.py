@@ -30,6 +30,8 @@ def main() -> int:
     p.add_argument("--out", type=Path, default=Path("generations"))
     p.add_argument("--layers", type=int, nargs="+", required=True)
     p.add_argument("--strengths", type=float, nargs="+", default=[1.0])
+    p.add_argument("--tag", default="",
+                   help="suffix for configuration names, e.g. to mark a different activation file")
     p.add_argument("--per-layer", action="store_true",
                    help="treat each layer in --layers as a separate configuration")
     p.add_argument("-k", "--num-questions", type=int, default=None)
@@ -49,7 +51,8 @@ def main() -> int:
     means = torch.load(acts)
     layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
     configs = [("baseline", [], 0.0)] if 0.0 in args.strengths else []
-    configs += [(f"diffmean_L{'-'.join(map(str, ls))}_s{st:g}", ls, st)
+    tag = f"_{args.tag}" if args.tag else ""
+    configs += [(f"diffmean_L{'-'.join(map(str, ls))}_s{st:g}{tag}", ls, st)
                 for ls in layer_sets for st in args.strengths if st != 0.0]
     track_dir = args.track if args.track != "t3" else f"t3/{args.t3_target}"
     model, tok = load(args.model)
