@@ -34,3 +34,10 @@ Notes from setting this project up on the cluster.
 ## Network
 - Compute nodes can reach huggingface.co and PyPI, so jobs can download models and install packages.
 - tiny-aya is ~6.7 GB (18 files); Llama-3.1-8B is ~16 GB without `original/`.
+
+## Unreliable nodes
+
+Some nodes fail in ways that waste a job: a full local disk, a GPU that does not initialise
+(PyTorch then sees no CUDA device), or a GPU that faults mid-run with an illegal memory access.
+They are listed in `scripts/slurm/bad_nodes.txt`; submit with `scripts/slurm/submit.sh`, which
+excludes them. Model loading raises if no GPU is usable instead of falling back to the CPU.

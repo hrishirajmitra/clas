@@ -30,3 +30,38 @@ Observations:
   occasional stray characters from another script and odd token spacing.
 
 Caveats: 10 questions per pair is a small sample; one model; relevance unmeasured.
+
+### Same sweep with relevance (local judge)
+
+OR from Qwen3-8B with the starter kit's judge prompt, run through transformers in fp16
+(`scripts/judge.py`); a stand-in for the official scorer. No rating failed to parse.
+LSS is the harmonic mean of mean LFS and mean OR over the six pairs.
+
+| layer | strength | LFS | OR | LSS |
+|------:|---------:|----:|---:|----:|
+| -  | 0 (baseline) | 0.000 | 0.992 | 0.000 |
+| 8  | 1 | 0.900 | 0.983 | 0.940 |
+| 8  | 2 | 0.950 | 0.992 | 0.970 |
+| 12 | 1 | 0.917 | 1.000 | 0.957 |
+| 12 | 2 | 0.967 | 0.992 | **0.979** |
+| 16 | 1 | 0.883 | 1.000 | 0.938 |
+| 16 | 2 | 0.817 | 0.967 | 0.885 |
+| 20 | 1 | 0.883 | 0.983 | 0.931 |
+| 20 | 2 | 0.800 | 0.950 | 0.869 |
+| 24 | 1 | 0.883 | 0.950 | 0.915 |
+| 24 | 2 | 0.600 | 0.800 | 0.686 |
+| 28 | 1 | 0.817 | 0.925 | 0.867 |
+| 28 | 2 | 0.667 | 0.775 | 0.717 |
+
+Strength 0.5 rows are omitted: LSS stays below 0.53 because the language rarely switches.
+
+Observations:
+- Relevance is not the bottleneck on this subset. Up to layer 20 at strength 1, OR matches the
+  unsteered baseline; almost all of the LSS loss is answers that stayed in the source language.
+- Late layers at strength 2 lose both language and relevance, so the judge does separate
+  degraded answers from good ones rather than rating everything 2.
+- The best cells are within noise of each other (60 answers per cell, and a ceiling near 1.0).
+  High-resource pairs on this model are close to solved by plain DiffMean, so this subset cannot
+  rank further improvements. Low-resource targets and the larger model are the next dev sets.
+
+Caveat: answers are capped at 128 tokens, which makes relevance easier to keep than at full length.
