@@ -9,10 +9,11 @@
 #SBATCH -t 01:30:00
 #SBATCH -o logs/%x-%j.out
 # Cache per-language mean activations.
-# Usage: sbatch scripts/slurm/cache.sbatch [model]
+# Usage: sbatch scripts/slurm/cache.sbatch [model] [cache_activations.py options]
 # An 8B model in fp16 needs two cards: add --gres=gpu:2 --mem=40G on the sbatch command line.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
-python scripts/cache_activations.py --model "${1:-tiny-aya}" \
-    --data-dir "$CLAS_DATA" --out "$CLAS_OUT/acts"
+model="${1:-tiny-aya}"; [ $# -gt 0 ] && shift
+python scripts/cache_activations.py --model "$model" \
+    --data-dir "$CLAS_DATA" --out "$CLAS_OUT/acts" "$@"
