@@ -86,10 +86,12 @@ def test_schedule_limits_which_passes_are_edited(tiny_model):
 def test_last_prompt_mode_only_touches_final_position(tiny_model):
     from steer.hooks import Add, intervene
 
+    # Compare logits rather than recorded hidden states: the model records those with its
+    # own hooks, which may run before ours. Causal attention means an edit at the last
+    # position cannot reach the logits of earlier positions.
     ids = torch.randint(0, 64, (1, 5))
-    with torch.no_grad():
-        base = tiny_model(ids, output_hidden_states=True).hidden_states[2]
-        with intervene(tiny_model, {1: Add(torch.ones(16), 5.0)}, prompt="last"):
-            edited = tiny_model(ids, output_hidden_states=True).hidden_states[2]
-    assert torch.allclose(base[:, :-1], edited[:, :-1])
+    base = _logits(tiny_model, ids)
+    with intervene(tiny_model, {1: Add(torch.ones(16), 5.0)}, prompt="last"):
+        edited = _logits(tiny_model, ids)
+    assert torch.allclose(base[:, :-1], edited[:, :-1], atol=1e-6)
     assert not torch.allclose(base[:, -1], edited[:, -1])
