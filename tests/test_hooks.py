@@ -51,3 +51,45 @@ def test_hooks_removed_on_error(tiny_model):
         with steer(tiny_model, {0: torch.randn(16)}):
             raise RuntimeError("boom")
     assert all(len(l._forward_hooks) == 0 for l in decoder_layers(tiny_model))
+
+
+def test_clamp_sets_subspace_coordinates_and_keeps_the_rest():
+    from steer.hooks import Clamp
+
+    torch.manual_seed(0)
+    basis = torch.linalg.qr(torch.randn(16, 3)).Q.T  # (3, 16), orthonormal rows
+    centre, target = torch.randn(16), torch.randn(3)
+    hidden = torch.randn(2, 5, 16)
+    out = Clamp(basis, centre, target)(hidden)
+    assert torch.allclose((out - centre) @ basis.T, target.expand(2, 5, 3), atol=1e-5)
+    off = torch.eye(16) - basis.T @ basis  # projector onto the orthogonal complement
+    assert torch.allclose(out @ off, hidden @ off, atol=1e-5)
+    assert torch.allclose(Clamp(basis, centre, target)(out), out, atol=1e-5)  # idempotent
+
+
+def test_schedule_limits_which_passes_are_edited(tiny_model):
+    from steer.hooks import Add, intervene
+
+    ids = torch.randint(0, 64, (1, 5))
+
+    def run(**kw):
+        with torch.no_grad(), intervene(tiny_model, {1: Add(torch.ones(16), 5.0)}, **kw):
+            return tiny_model.generate(ids, do_sample=False, max_new_tokens=4, pad_token_id=0)
+
+    with torch.no_grad():
+        base = tiny_model.generate(ids, do_sample=False, max_new_tokens=4, pad_token_id=0)
+    assert torch.equal(run(prompt="none", steps=1), base)  # only the prompt pass, and it is skipped
+    assert torch.equal(run(steps=0), base)
+    assert torch.equal(run(prompt="all"), run(prompt="all", steps=10))  # more steps than passes
+
+
+def test_last_prompt_mode_only_touches_final_position(tiny_model):
+    from steer.hooks import Add, intervene
+
+    ids = torch.randint(0, 64, (1, 5))
+    with torch.no_grad():
+        base = tiny_model(ids, output_hidden_states=True).hidden_states[2]
+        with intervene(tiny_model, {1: Add(torch.ones(16), 5.0)}, prompt="last"):
+            edited = tiny_model(ids, output_hidden_states=True).hidden_states[2]
+    assert torch.allclose(base[:, :-1], edited[:, :-1])
+    assert not torch.allclose(base[:, -1], edited[:, -1])
