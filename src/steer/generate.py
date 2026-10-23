@@ -4,7 +4,7 @@ from contextlib import nullcontext
 
 import torch
 
-from .hooks import steer
+from .hooks import Add, intervene
 from .models import input_device
 
 
@@ -16,17 +16,24 @@ def chat_text(tok, prompt: str) -> str:
 
 @torch.no_grad()
 def generate(model, tok, prompts: list, vectors: dict = None, strength: float = 1.0,
-             max_new_tokens: int = 1024, batch_size: int = 8) -> list:
+             max_new_tokens: int = 1024, batch_size: int = 8, edits: dict = None,
+             prompt: str = "all", steps: int = None) -> list:
     """Greedy decoding of `prompts`; returns the generated text for each.
 
-    `vectors` maps layer index -> steering vector (see `steer.hooks.steer`).
+    `vectors` maps layer index -> steering vector added with `strength`. For other
+    interventions pass `edits` (layer index -> callable) instead. `prompt` and `steps`
+    set the schedule (see `steer.hooks.intervene`).
     """
+    if vectors and edits:
+        raise ValueError("pass either vectors or edits, not both")
+    if vectors:
+        edits = {idx: Add(vec, strength) for idx, vec in vectors.items()}
     outputs = []
     for i in range(0, len(prompts), batch_size):
         texts = [chat_text(tok, p) for p in prompts[i:i + batch_size]]
         enc = tok(texts, return_tensors="pt", padding=True, add_special_tokens=False)
         enc = enc.to(input_device(model))
-        ctx = steer(model, vectors, strength) if vectors else nullcontext()
+        ctx = intervene(model, edits, prompt, steps) if edits else nullcontext()
         with ctx:
             gen = model.generate(**enc, do_sample=False, max_new_tokens=max_new_tokens,
                                  pad_token_id=tok.pad_token_id)
