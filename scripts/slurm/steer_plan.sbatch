@@ -16,12 +16,13 @@
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
+mapfile -t plan < "$1"  # read it all now: the file may be replaced while the job runs
 common=""
-while IFS= read -r line; do
+for line in "${plan[@]}"; do
   case "$line" in
     ""|\#*) continue ;;
     common\ *) common="${line#common }"; continue ;;
   esac
   echo "== $line"
   eval "python scripts/run_steering.py --data-dir \"\$CLAS_DATA\" --out \"\$CLAS_OUT/generations\" --acts \"\$CLAS_OUT/acts\" $common $line < /dev/null"
-done < "$1"
+done
