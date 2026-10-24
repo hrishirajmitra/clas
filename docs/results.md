@@ -114,3 +114,54 @@ Low-resource targets are not harder than high-resource ones for this model: laye
 strength 2 is the best cell on both dev subsets (0.979 on T1, 0.990 on T2), with relevance on
 Maltese, Swahili and Thai between 0.90 and 1.00. Both subsets are now at the ceiling, so further
 tiny-aya decisions need the full tracks at full answer length.
+
+## Effect of the BOS token on the language means
+
+The first activation caches averaged over every token, including the BOS token. Its state is
+very different from an ordinary token's, and languages tokenise to different lengths, so the BOS
+share of each mean differs and part of that leaks into `mean_target - mean_source`.
+`scripts/compare_acts.py` compares the difference vectors with and without BOS (six pairs,
+500 sentences per language in both cases):
+
+| model | layers | cosine (with vs without BOS) | norm ratio |
+|---|---|---:|---:|
+| tiny-aya | 7 to 14 | about 0.83 | about 0.84 |
+| tiny-aya | 28 to 35 | 0.99 and above | about 1.02 |
+| Llama | 1 to 13 | 0.21 to 0.60 | 0.24 to 0.61 |
+| Llama | 16 | 0.73 | 0.73 |
+| Llama | 20 | 0.85 | 0.85 |
+| Llama | 24 and above | 0.93 and above | 0.94 and above |
+
+In Llama's early and middle layers most of the original vector was this artefact.
+
+### tiny-aya, T1 subset, LFS only
+No measurable change. At strength 1 the per-pair LFS is identical at layers 8, 12 and 16; the
+other cells move in both directions by a few points (layer 20 at strength 1: 0.883 to 0.950;
+layer 12 at strength 2: 0.967 to 0.950). The BOS component is mostly inert for this model.
+
+### Llama, T1 subset
+Vectors without BOS (`nobos`), same six pairs and settings. LFS / OR / LSS:
+
+| layer | s=0.75 | s=1 | s=1.5 | s=2 |
+|------:|:-------|:----|:------|:----|
+| 12 | 0.817 / 0.983 / 0.892 | 0.900 / 1.000 / 0.947 | 0.833 / 0.808 / 0.821 | 0.783 / 0.758 / 0.771 |
+| 16 | 0.967 / 0.967 / 0.967 | 0.850 / 0.950 / 0.897 | 0.867 / 0.908 / 0.887 | 0.917 / 0.615 / 0.736 |
+| 20 | 0.983 / 0.992 / **0.987** | 0.950 / 0.967 / 0.958 | 0.883 / 0.817 / 0.849 | 0.633 / 0.392 / 0.484 |
+| 24 | 0.867 / 0.875 / 0.871 | 0.917 / 0.925 / 0.921 | 0.867 / 0.842 / 0.854 | 0.567 / 0.442 / 0.496 |
+
+Against the original vectors (LSS at strength 1 / strength 2): layer 12 0.887 / 0.520,
+layer 16 0.916 / 0.498, layer 20 0.975 / 0.385, layer 24 0.921 / 0.417.
+
+Observations:
+- The best cell moves from 0.975 (layer 20, strength 1) to 0.987 (layer 20, strength 0.75).
+  With 60 answers per cell that difference is within noise.
+- The clear effect is robustness: at strength 2 the cleaned vectors score 0.771 and 0.736 at
+  layers 12 and 16, where the originals scored 0.520 and 0.498. Much of the collapse under
+  stronger steering came from the artefact rather than from the language direction.
+- In the answers read by hand, Russian and Japanese outputs now open in the target language;
+  with the original vectors many opened in the source language and switched mid-sentence.
+- Not monotonic everywhere: layer 16 at strength 1 is worse than at 0.75 and 2 because ko>en
+  drops to 0.30 there. Unexplained; it may be noise from 10 questions.
+
+Decision: exclude BOS from the means from here on. It is the more defensible estimate and is
+never worse beyond noise.
