@@ -165,3 +165,40 @@ Observations:
 
 Decision: exclude BOS from the means from here on. It is the more defensible estimate and is
 never worse beyond noise.
+
+## Llama, T1 subset, round two: clamp, schedules, several layers
+
+All with vectors estimated without BOS; same six pairs, 10 questions, 128 tokens. Reference is
+single-layer addition at layer 20, strength 0.75 (LSS 0.987). Plan: `configs/plans/llama_t1_dev_round2.txt`.
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition (reference) | layer 20, s=0.75 | 0.983 | 0.992 | 0.987 |
+| addition, 3 layers | 16, 18, 20, s=0.5 | 0.983 | 0.992 | 0.987 |
+| addition, 3 layers | 16, 18, 20, s=0.35 | 0.983 | 0.975 | 0.979 |
+| addition, 6 layers | 12 to 22, s=0.35 | 0.983 | 0.983 | 0.983 |
+| addition, 6 layers | 12 to 22, s=0.2 | 0.983 | 0.975 | 0.979 |
+| clamp | layer 16, s=0.75 | 0.967 | 0.975 | 0.971 |
+| clamp | layer 16, s=1 | 0.983 | 0.950 | 0.966 |
+| clamp | layer 20, s=0.75 | 0.967 | 0.967 | 0.967 |
+| clamp | layer 20, s=1 | 0.967 | 0.958 | 0.962 |
+| clamp | layers 16 or 20, s=0.5 | 0.45 to 0.50 | 0.94 to 0.95 | 0.61 to 0.66 |
+| addition, layer 20, s=1 | every step | 0.950 | 0.967 | 0.958 |
+| addition, layer 20, s=1 | first 32 passes only | 0.950 | 0.975 | 0.962 |
+| addition, layer 20, s=1 | first 8 passes only | 0.817 | 0.950 | 0.878 |
+| addition, layer 20, s=1 | generated positions only | 0.933 | 0.967 | 0.950 |
+| addition, layer 20, s=1 | last prompt position + generated | 0.933 | 0.917 | 0.925 |
+
+Observations:
+- Nothing beats the reference here, and nothing is clearly worse except the weak clamp and the
+  8-pass schedule. Everything good sits between 0.96 and 0.99, which is the noise band for
+  60 answers: this subset is at its ceiling for Llama too.
+- The clamp matches addition on language without using the source language at all, at slightly
+  lower relevance. It needs strength 0.75 or more; at 0.5 the language rarely switches.
+- Language persists after steering stops. Steering only the first 32 passes gives the same LFS
+  as steering the whole answer (0.950), and 8 passes still keep 0.817. The model's own output
+  carries the language forward once the answer has started in it.
+- Steering the prompt positions adds little: generated-positions-only loses under two points.
+
+Next: the same candidates on low-resource targets, where the methods should separate
+(`configs/plans/llama_t2_dev.txt`).
