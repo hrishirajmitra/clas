@@ -11,11 +11,12 @@
 #SBATCH -o logs/%x-%A_%a.out
 # Full-track generation split over array tasks by source language; each task loads the model
 # once. Extra arguments go to run_steering.py. Finished pairs are skipped, so a failed task
-# can simply be resubmitted.
+# can be resubmitted: pass the same --array indices and keep the split fixed with
+# --export=ALL,SHARDS=<original task count>, since a partial array has a different count.
 # Usage: sbatch scripts/slurm/track.sbatch --model tiny-aya --track t1 --layers 12 --strengths 2
 # An 8B model in fp16 needs two cards: add --gres=gpu:2 --mem=40G on the sbatch command line.
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
 python scripts/run_steering.py --data-dir "$CLAS_DATA" --out "$CLAS_OUT/full" \
-    --acts "$CLAS_OUT/acts" --shard "$SLURM_ARRAY_TASK_ID/$SLURM_ARRAY_TASK_COUNT" "$@"
+    --acts "$CLAS_OUT/acts" --shard "$SLURM_ARRAY_TASK_ID/${SHARDS:-$SLURM_ARRAY_TASK_COUNT}" "$@"
