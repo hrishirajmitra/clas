@@ -67,3 +67,24 @@ def diffmean(means: dict, src: str, tgt: str) -> dict:
     """
     delta = means[tgt] - means[src]
     return {i: delta[i] for i in range(delta.shape[0])}
+
+
+def language_subspace(means: dict, layer: int, rank: int = None):
+    """Orthonormal basis of the directions along which the language means differ at `layer`.
+
+    Returns (basis, centre): basis is (k, hidden) with orthonormal rows ordered by variance
+    explained, centre is the mean of the language means. k is at most len(means) - 1.
+    """
+    codes = sorted(means)
+    stack = torch.stack([means[c][layer] for c in codes]).double()
+    centre = stack.mean(dim=0)
+    _, sing, vt = torch.linalg.svd(stack - centre, full_matrices=False)
+    keep = int((sing > sing[0] * 1e-6).sum())
+    keep = min(keep, len(codes) - 1, rank or keep)
+    return vt[:keep].float(), centre.float()
+
+
+def clamp_target(means: dict, tgt: str, layer: int, basis: torch.Tensor,
+                 centre: torch.Tensor) -> torch.Tensor:
+    """Coordinates of the target language's mean inside the language subspace."""
+    return (means[tgt][layer] - centre) @ basis.T

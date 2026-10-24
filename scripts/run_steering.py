@@ -6,6 +6,10 @@ python scripts/run_steering.py --model tiny-aya --track t1 --layers 20 --strengt
 
 Strength 0 runs the unsteered baseline. One model load serves every configuration;
 with --per-layer each layer in --layers is its own single-layer configuration.
+
+Methods: "diffmean" adds (target mean - source mean); "clamp" moves the state's coordinates
+inside the language subspace toward the target language's (source-agnostic).
+Schedule: --prompt-mode and --steps restrict where and for how long the edit is applied.
 """
 
 import argparse
@@ -16,7 +20,8 @@ import torch
 from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.models import load, resolve
-from steer.vectors import diffmean
+from steer.hooks import Add, Clamp
+from steer.vectors import clamp_target, diffmean, language_subspace
 
 
 def main() -> int:
@@ -32,6 +37,13 @@ def main() -> int:
     p.add_argument("--strengths", type=float, nargs="+", default=[1.0])
     p.add_argument("--tag", default="",
                    help="suffix for configuration names, e.g. to mark a different activation file")
+    p.add_argument("--method", default="diffmean", choices=["diffmean", "clamp"])
+    p.add_argument("--rank", type=int, default=None,
+                   help="clamp: number of language-subspace directions (default: all)")
+    p.add_argument("--prompt-mode", default="all", choices=["all", "last", "none"],
+                   help="which prompt positions are edited")
+    p.add_argument("--steps", type=int, default=None,
+                   help="edit only the first N forward passes (prompt pass included)")
     p.add_argument("--per-layer", action="store_true",
                    help="treat each layer in --layers as a separate configuration")
     p.add_argument("-k", "--num-questions", type=int, default=None)
@@ -51,11 +63,27 @@ def main() -> int:
     means = torch.load(acts)
     layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
     configs = [("baseline", [], 0.0)] if 0.0 in args.strengths else []
-    tag = f"_{args.tag}" if args.tag else ""
-    configs += [(f"diffmean_L{'-'.join(map(str, ls))}_s{st:g}{tag}", ls, st)
+    suffix = ("" if args.rank is None else f"_r{args.rank}") \
+        + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
+        + ("" if args.steps is None else f"_n{args.steps}") \
+        + (f"_{args.tag}" if args.tag else "")
+    configs += [(f"{args.method}_L{'-'.join(map(str, ls))}_s{st:g}{suffix}", ls, st)
                 for ls in layer_sets for st in args.strengths if st != 0.0]
     track_dir = args.track if args.track != "t3" else f"t3/{args.t3_target}"
     model, tok = load(args.model)
+    subspaces = {}  # layer -> (basis, centre), built once per layer for the clamp method
+
+    def edits_for(src, tgt, layers, strength):
+        if args.method == "diffmean":
+            delta = diffmean(means, src, tgt)
+            return {l: Add(delta[l], strength) for l in layers}
+        out = {}
+        for l in layers:
+            if l not in subspaces:
+                subspaces[l] = language_subspace(means, l, args.rank)
+            basis, centre = subspaces[l]
+            out[l] = Clamp(basis, centre, clamp_target(means, tgt, l, basis, centre), strength)
+        return out
 
     for name, layers, strength in configs:
         out_dir = args.out / model_id.split("/")[-1] / track_dir / name
@@ -64,9 +92,10 @@ def main() -> int:
             if path.exists():
                 print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: exists, skipping")
                 continue
-            vectors = {l: v for l, v in diffmean(means, src, tgt).items() if l in layers}
-            outputs = generate(model, tok, questions[src], vectors or None, strength,
-                               args.max_new_tokens, args.batch_size)
+            outputs = generate(model, tok, questions[src], max_new_tokens=args.max_new_tokens,
+                               batch_size=args.batch_size,
+                               edits=edits_for(src, tgt, layers, strength) or None,
+                               prompt=args.prompt_mode, steps=args.steps)
             write_json(path, {
                 "source_language": src, "target_language": tgt, "model": model_id,
                 "method": name, "track": args.track,

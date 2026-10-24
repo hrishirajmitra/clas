@@ -51,3 +51,17 @@ def test_skip_first_drops_one_token_per_sequence_for_either_padding_side(tiny_mo
         part, n_part = layer_sums(tiny_model, ids, mask, skip_first=True)
         assert n_full == 10 and n_part == 8
         assert not torch.allclose(full, part)
+
+
+def test_language_subspace_spans_the_mean_differences():
+    from steer.vectors import clamp_target, language_subspace
+
+    torch.manual_seed(0)
+    means = {c: torch.randn(2, 16) for c in "abcd"}
+    basis, centre = language_subspace(means, layer=1)
+    assert basis.shape == (3, 16)  # four languages span at most three directions
+    assert torch.allclose(basis @ basis.T, torch.eye(3), atol=1e-5)
+    for c in means:  # every centred mean is reproduced from its subspace coordinates
+        coords = clamp_target(means, c, 1, basis, centre)
+        assert torch.allclose(coords @ basis + centre, means[c][1], atol=1e-4)
+    assert language_subspace(means, layer=1, rank=2)[0].shape == (2, 16)
