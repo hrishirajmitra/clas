@@ -48,6 +48,8 @@ def main() -> int:
                    help="treat each layer in --layers as a separate configuration")
     p.add_argument("-k", "--num-questions", type=int, default=None)
     p.add_argument("--pairs", nargs="+", default=None, help="restrict to pairs like ar:de")
+    p.add_argument("--shard", default=None,
+                   help="i/n: keep the i-th of n slices of the source languages (for array jobs)")
     p.add_argument("--max-new-tokens", type=int, default=1024)
     p.add_argument("--batch-size", type=int, default=8)
     args = p.parse_args()
@@ -56,6 +58,10 @@ def main() -> int:
     if args.pairs:
         keep = {tuple(x.split(":")) for x in args.pairs}
         pairs = [pr for pr in pairs if pr in keep]
+    if args.shard:
+        i, n = map(int, args.shard.split("/"))
+        mine = set(sorted({s for s, _ in pairs})[i::n])
+        pairs = [pr for pr in pairs if pr[0] in mine]
     sources = sorted({s for s, _ in pairs})
     questions = load_questions(args.data_dir / "validation", sources, args.num_questions)
     model_id = resolve(args.model)
