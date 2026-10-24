@@ -23,5 +23,5 @@ while IFS= read -r line; do
     common\ *) common="${line#common }"; continue ;;
   esac
   echo "== $line"
-  eval "python scripts/run_steering.py --data-dir \"\$CLAS_DATA\" --out \"\$CLAS_OUT/generations\" --acts \"\$CLAS_OUT/acts\" $common $line"
+  eval "python scripts/run_steering.py --data-dir \"\$CLAS_DATA\" --out \"\$CLAS_OUT/generations\" --acts \"\$CLAS_OUT/acts\" $common $line < /dev/null"
 done < "$1"
