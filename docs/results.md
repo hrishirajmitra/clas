@@ -95,16 +95,22 @@ Observations:
   scores overstate quality for those answers.
 - A finer strength grid around 1 is needed; 1, 2, 4 was too coarse for this model.
 
-## tiny-aya-global, T2 low-resource subset (LFS only so far)
+## tiny-aya-global, T2 low-resource subset
 
 Ten pairs, one per low-resource target: en>mt, ar>sw, fr>th, hi>fa, zh>uk, ko>tr, de>cs, es>el,
-ja>vi, ru>no. Same settings as above.
+ja>vi, ru>no. Same settings as above (100 answers per cell, no unparsed ratings).
 
-| layer | s=1 | s=2 |
-|------:|----:|----:|
-| 8  | 0.960 | 0.900 |
-| 12 | 0.940 | **1.000** |
-| 16 | 0.990 | 0.990 |
+| layer | strength | LFS | OR | LSS |
+|------:|---------:|----:|---:|----:|
+| -  | 0 (baseline) | 0.000 | 0.990 | 0.000 |
+| 8  | 1 | 0.960 | 0.975 | 0.967 |
+| 8  | 2 | 0.900 | 0.885 | 0.892 |
+| 12 | 1 | 0.940 | 0.985 | 0.962 |
+| 12 | 2 | 1.000 | 0.980 | **0.990** |
+| 16 | 1 | 0.990 | 0.965 | 0.977 |
+| 16 | 2 | 0.990 | 0.905 | 0.946 |
 
-Unsteered baseline: 0.000. Low-resource targets are not harder than high-resource ones for this
-model as far as language forcing goes; relevance is still to be judged.
+Low-resource targets are not harder than high-resource ones for this model: layer 12 at
+strength 2 is the best cell on both dev subsets (0.979 on T1, 0.990 on T2), with relevance on
+Maltese, Swahili and Thai between 0.90 and 1.00. Both subsets are now at the ceiling, so further
+tiny-aya decisions need the full tracks at full answer length.
