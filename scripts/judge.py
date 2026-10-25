@@ -6,7 +6,8 @@ python scripts/judge.py <gen-root>/tiny-aya-global/t1
 OR uses the starter kit's judge prompt and rating parser, but runs the judge model through
 transformers in fp16 instead of vLLM in bf16 (the cluster's GPUs support neither bf16 nor the
 pinned vLLM build). Treat the numbers as a local stand-in for the official scorer.
-Judge ratings are cached per configuration in judge.json, so reruns only score new files.
+Judge ratings are cached per configuration in judge.json after every file, so reruns only
+score new files and an interrupted job loses at most one file.
 """
 
 import argparse
@@ -35,7 +36,6 @@ def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size
         decoded = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
         for i, text in zip(idx, decoded):
             replies[i] = text
-        print(f"  judged {min(start + batch_size, len(order))}/{len(order)}", flush=True)
     return replies
 
 
@@ -55,7 +55,7 @@ def main() -> int:
     cfg_dirs = sorted(d for d in args.track_dir.iterdir() if d.is_dir()
                       and (args.configs is None or d.name in args.configs))
 
-    # Collect what still needs a rating.
+    # Collect what still needs a rating, one entry per generation file.
     cached, todo = {}, []
     for cfg in cfg_dirs:
         cache_path = cfg / "judge.json"
@@ -65,23 +65,24 @@ def main() -> int:
                 continue
             data = read_json(f)
             src, tgt = L.get(data["source_language"]).name, L.get(data["target_language"]).name
-            for r in data["results"]:
-                todo.append((cfg, f.stem, [
-                    {"role": "system", "content": kit.JUDGE_SYSTEM.format(source=src, target=tgt)},
-                    {"role": "user", "content": kit.JUDGE_USER.format(
-                        source=src, target=tgt, question=r["original_prompt"],
-                        response=r["output"][:args.max_response_chars])},
-                ]))
+            todo.append((cfg, f.stem, [[
+                {"role": "system", "content": kit.JUDGE_SYSTEM.format(source=src, target=tgt)},
+                {"role": "user", "content": kit.JUDGE_USER.format(
+                    source=src, target=tgt, question=r["original_prompt"],
+                    response=r["output"][:args.max_response_chars])},
+            ] for r in data["results"]]))
 
     if todo:
-        print(f"judging {len(todo)} answers with {args.judge_model}")
+        total = sum(len(c) for _, _, c in todo)
+        print(f"judging {total} answers in {len(todo)} files with {args.judge_model}")
         model, tok = load(args.judge_model)
-        replies = judge_texts(model, tok, [c for _, _, c in todo],
-                              args.max_new_tokens, args.batch_size)
-        for (cfg, stem, _), reply in zip(todo, replies):
-            cached[cfg].setdefault(stem, []).append(kit.parse_rating(reply))
-        for cfg in cfg_dirs:
-            write_json(cfg / "judge.json", cached[cfg])
+        done = 0
+        for cfg, stem, conversations in todo:
+            replies = judge_texts(model, tok, conversations, args.max_new_tokens, args.batch_size)
+            cached[cfg][stem] = [kit.parse_rating(r) for r in replies]
+            write_json(cfg / "judge.json", cached[cfg])  # save per file: a killed job keeps its work
+            done += len(conversations)
+            print(f"judged {done}/{total} ({cfg.name}/{stem})", flush=True)
 
     # LFS, then combine.
     lid, mapping = kit.load_lid(), L.flores_to_code()
