@@ -202,3 +202,53 @@ Observations:
 
 Next: the same candidates on low-resource targets, where the methods should separate
 (`configs/plans/llama_t2_dev.txt`).
+
+## Llama, T2 low-resource subset
+
+Ten pairs, one per low-resource target (same pairs as the tiny-aya T2 subset), vectors without
+BOS, 10 questions, 128 tokens, 100 answers per row. Plan: `configs/plans/llama_t2_dev.txt`.
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| unsteered | - | 0.000 | 0.990 | 0.000 |
+| addition, 6 layers | 12 to 22, s=0.2 | 0.910 | 0.845 | **0.876** |
+| addition, 3 layers | 16, 18, 20, s=0.35 | 0.930 | 0.810 | 0.866 |
+| clamp | layer 20, s=1 | 0.830 | 0.905 | 0.866 |
+| addition | layer 20, s=0.75 | 0.840 | 0.885 | 0.862 |
+| addition | layer 20, s=1 | 0.860 | 0.790 | 0.824 |
+| addition, 6 layers | 12 to 22, s=0.35 | 0.910 | 0.740 | 0.816 |
+| addition, 3 layers | 16, 18, 20, s=0.5 | 0.890 | 0.750 | 0.814 |
+| clamp | layer 16, s=1 | 0.700 | 0.915 | 0.793 |
+| addition | layer 20, s=1.5 | 0.850 | 0.627 | 0.722 |
+
+Per target, LFS / OR for four of the rows:
+
+| target (source) | addition L20 s=1 | addition 3 layers s=0.35 | addition 6 layers s=0.2 | clamp L20 s=1 |
+|---|---|---|---|---|
+| sw (ar) | 1.0 / 0.10 | 1.0 / 0.35 | 0.9 / 0.40 | 1.0 / 1.00 |
+| mt (en) | 0.3 / 0.15 | 0.7 / 0.20 | 0.6 / 0.40 | 0.2 / 0.30 |
+| fa (hi) | 0.4 / 0.95 | 0.7 / 0.90 | 0.7 / 0.95 | 0.6 / 0.95 |
+| no (ru) | 1.0 / 1.00 | 1.0 / 1.00 | 0.9 / 1.00 | 0.6 / 1.00 |
+| cs, el, th, vi, tr, uk | 0.9 to 1.0 / 0.90 to 1.00 in all four |
+
+Observations:
+- This is the first setting where plain DiffMean is clearly short of the ceiling (0.82 to 0.86
+  against 0.987 on T1), and where the methods differ per target.
+- Spreading addition over layers raises LFS (0.86 to 0.93) but lowers relevance by a similar
+  amount, so LSS barely moves.
+- Swahili: addition is labelled Swahili every time but the text falls into a repetition loop,
+  even at strength 0.75, and the judge rates it near zero. The layer-20 clamp gives fluent,
+  relevant Swahili (1.0 / 1.00). The clamp stops pushing once the state is at the target, which
+  is the difference that matters here.
+- Maltese: unsolved. Answers open in English, switch to Maltese-looking text and then loop;
+  the clamp drifts into German and Italian instead. The words that pass LID are often invented.
+- Farsi: the answers are Persian. LID labels 3 of 10 as Dari and 3 more as Western Persian
+  below the 0.9 confidence threshold, so the misses come from the scorer's label boundary
+  rather than from the wrong language. Relevance is 0.90 to 0.95.
+- Ukrainian with the layer-16 clamp comes out as Russian (9 of 10); at layer 20 it is Ukrainian.
+  The clamp can land on a closely related high-resource language.
+
+Consequences: the best method depends on the target, so the final system should carry a
+per-target configuration chosen on held-out validation questions. Next round tests the clamp at
+several layers and later layers, and stopping the edit early to break the loops
+(`configs/plans/llama_t2_dev_round3.txt`).
