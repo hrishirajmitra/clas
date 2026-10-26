@@ -252,3 +252,35 @@ Consequences: the best method depends on the target, so the final system should 
 per-target configuration chosen on held-out validation questions. Next round tests the clamp at
 several layers and later layers, and stopping the edit early to break the loops
 (`configs/plans/llama_t2_dev_round3.txt`).
+
+## Llama, T2 subset, round three: multi-layer clamp and early stopping
+
+Same ten pairs and settings. Plan: `configs/plans/llama_t2_dev_round3.txt`.
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition, 3 layers, first 24 passes | 16, 18, 20, s=0.35 | 0.890 | 0.910 | **0.900** |
+| clamp | layer 24, s=1 | 0.840 | 0.925 | 0.880 |
+| clamp, 3 layers | 16, 18, 20, s=0.75 | 0.880 | 0.855 | 0.867 |
+| clamp | layer 24, s=0.75 | 0.800 | 0.930 | 0.860 |
+| clamp, first 24 passes | layer 20, s=1 | 0.790 | 0.935 | 0.856 |
+| clamp, 3 layers | 16, 18, 20, s=0.5 | 0.800 | 0.909 | 0.851 |
+| addition, first 24 passes | layer 20, s=1 | 0.840 | 0.860 | 0.850 |
+| clamp | layer 20, s=0.75 | 0.750 | 0.925 | 0.828 |
+
+For comparison from the previous round: 3-layer addition at every pass 0.930 / 0.810 / 0.866,
+single-layer reference (layer 20, s=0.75) 0.840 / 0.885 / 0.862.
+
+Observations:
+- Stopping the edit after 24 passes is the gain. For 3-layer addition it costs 0.04 LFS and
+  returns 0.10 OR; Swahili relevance goes from 0.35 to 0.70 and Maltese from 0.20 to 0.60,
+  because the repetition loops no longer form. For single-layer addition at s=1 it also helps
+  relevance (0.790 to 0.860).
+- The clamp does not need early stopping (it does not loop) and does not gain from it.
+- The multi-layer clamp is not better than the single-layer one, and all clamp variants lose
+  Norwegian (LFS 0.2 to 0.6, the rest presumably a neighbouring Scandinavian language) and
+  Maltese.
+- Maltese stays the weakest target: 0.7 LFS and 0.6 OR in the best row.
+
+The gap between the best row and the reference is four points on 100 answers. The mechanism is
+visible in the outputs, but the ranking needs more questions before it is relied on.
