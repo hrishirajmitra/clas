@@ -1,0 +1,15 @@
+# Llama, ten-pair T2 dev subset, vectors without BOS. Follow-up to round three, where 3-layer
+# addition stopped after 24 passes was best.
+common --model llama --track t2 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt
+
+# Where to stop, and a little more strength while it lasts (10 questions, comparable to earlier rounds)
+--layers 16 18 20 --strengths 0.35 --steps 12 -k 10 --tag nobos
+--layers 16 18 20 --strengths 0.35 --steps 48 -k 10 --tag nobos
+--layers 16 18 20 --strengths 0.5 --steps 24 -k 10 --tag nobos
+--layers 12 14 16 18 20 22 --strengths 0.2 --steps 24 -k 10 --tag nobos
+
+# Confirmation on 30 questions per pair: reference against the leading candidates
+--layers 20 --strengths 0.75 -k 30 --tag nobos-k30
+--layers 16 18 20 --strengths 0.35 -k 30 --tag nobos-k30
+--layers 16 18 20 --strengths 0.35 --steps 24 -k 30 --tag nobos-k30
+--method clamp --layers 24 --strengths 1 -k 30 --tag nobos-k30
