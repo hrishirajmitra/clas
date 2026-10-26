@@ -284,3 +284,37 @@ Observations:
 
 The gap between the best row and the reference is four points on 100 answers. The mechanism is
 visible in the outputs, but the ranking needs more questions before it is relied on.
+
+## Llama, T2 subset, round four: stopping point and a 30-question check
+
+Plan: `configs/plans/llama_t2_dev_round4.txt`. Same ten pairs, vectors without BOS.
+
+Stopping point, 10 questions per pair (3-layer addition, layers 16, 18, 20, s=0.35):
+
+| edit applied for | LFS | OR | LSS |
+|---|---:|---:|---:|
+| first 12 passes | 0.910 | 0.945 | **0.927** |
+| first 24 passes | 0.890 | 0.910 | 0.900 |
+| first 48 passes | 0.900 | 0.855 | 0.877 |
+| every pass | 0.930 | 0.810 | 0.866 |
+
+Also at 24 passes: s=0.5 gives 0.900 / 0.807 / 0.851, and six layers at s=0.2 gives
+0.900 / 0.875 / 0.887. Neither improves on three layers at s=0.35.
+
+Confirmation on 30 questions per pair (300 answers per row):
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition, 3 layers, first 24 passes | 16, 18, 20, s=0.35 | 0.867 | 0.862 | **0.864** |
+| addition (reference) | layer 20, s=0.75 | 0.853 | 0.838 | 0.846 |
+| addition, 3 layers, every pass | 16, 18, 20, s=0.35 | 0.910 | 0.781 | 0.841 |
+| clamp | layer 24, s=1 | 0.830 | 0.845 | 0.837 |
+
+Observations:
+- The 10-question subset was optimistic: the 24-pass setting falls from 0.900 to 0.864 on 30
+  questions and its lead over the reference from four points to two. Ten questions per pair is
+  too few to rank methods this close; later rounds use 30.
+- The direction is consistent: relevance rises as the edit stops earlier (0.810, 0.855, 0.910,
+  0.945) while LFS stays within 0.89 to 0.93. Language is set in the first few tokens and
+  continued steering mostly costs relevance.
+- The clamp does not hold its 10-question score.
