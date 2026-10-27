@@ -318,3 +318,29 @@ Observations:
   0.945) while LFS stays within 0.89 to 0.93. Language is set in the first few tokens and
   continued steering mostly costs relevance.
 - The clamp does not hold its 10-question score.
+
+## Llama, T2 subset, round five: very early stopping, 30 questions per pair
+
+Plan: `configs/plans/llama_t2_dev_round5.txt`. 300 answers per row, vectors without BOS.
+Three-layer addition (layers 16, 18, 20, s=0.35) with the edit applied for the first N passes:
+
+| N | LFS | OR | LSS |
+|---|---:|---:|---:|
+| 4 | 0.747 | 0.882 | 0.809 |
+| 8 | 0.827 | 0.888 | 0.856 |
+| 12 | 0.867 | 0.880 | 0.873 |
+| 16 | 0.880 | 0.896 | **0.888** |
+| 24 | 0.867 | 0.862 | 0.864 |
+| every pass | 0.910 | 0.781 | 0.841 |
+
+Reference (single layer 20, s=0.75, every pass): 0.853 / 0.838 / 0.846.
+Stronger and shorter does not help: s=0.5 for 8 passes 0.867 / 0.862 / 0.864; single layer 20
+at s=1 for 8 passes 0.733 / 0.885 / 0.802.
+
+Observations:
+- LSS peaks at 12 to 16 passes. Fewer and the language does not take hold (LFS 0.75 at 4);
+  more and relevance falls (0.78 when never stopped).
+- Relevance is flat at about 0.88 to 0.90 for any stop up to 16 passes, then declines, so the
+  damage from steering accumulates over the answer rather than coming from the first tokens.
+- Current best for Llama on low-resource targets: layers 16, 18, 20, s=0.35, first 16 passes,
+  about four points above the single-layer reference on 300 answers.
