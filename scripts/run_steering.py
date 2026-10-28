@@ -8,11 +8,22 @@ Strength 0 runs the unsteered baseline. One model load serves every configuratio
 with --per-layer each layer in --layers is its own single-layer configuration.
 
 Methods: "diffmean" adds (target mean - source mean); "clamp" moves the state's coordinates
-inside the language subspace toward the target language's (source-agnostic).
-Schedule: --prompt-mode and --steps restrict where and for how long the edit is applied.
+inside the language subspace toward the target language's (source-agnostic); "gate" moves the
+state along the source-to-target direction only as far as the target mean, and not at all
+once it is there.
+Schedule: --prompt-mode, --steps, --fade and --floor set where and for how long the edit is
+applied.
+
+With --target-table the method and its settings come from a JSON file instead, so each target
+language can have its own:
+    {"default": {"method": "diffmean", "layers": [20], "strength": 0.75},
+     "targets": {"sw": {"method": "clamp", "layers": [20], "strength": 1}}}
+Keys are the option names (method, layers, strength, rank, prompt_mode, steps, fade, floor);
+a target's entry overrides the default key by key.
 """
 
 import argparse
+import json
 from pathlib import Path
 
 import torch
@@ -20,7 +31,7 @@ import torch
 from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.models import load, resolve
-from steer.hooks import Add, Clamp
+from steer.hooks import Add, Clamp, gate
 from steer.vectors import clamp_target, diffmean, language_subspace
 
 
@@ -33,20 +44,28 @@ def main() -> int:
                    help="file from cache_activations.py, or the directory holding <model>.pt")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("generations"))
-    p.add_argument("--layers", type=int, nargs="+", required=True)
+    p.add_argument("--layers", type=int, nargs="+", default=None)
     p.add_argument("--strengths", type=float, nargs="+", default=[1.0])
     p.add_argument("--tag", default="",
                    help="suffix for configuration names, e.g. to mark a different activation file")
-    p.add_argument("--method", default="diffmean", choices=["diffmean", "clamp"])
+    p.add_argument("--method", default="diffmean", choices=["diffmean", "clamp", "gate"])
     p.add_argument("--rank", type=int, default=None,
                    help="clamp: number of language-subspace directions (default: all)")
     p.add_argument("--prompt-mode", default="all", choices=["all", "last", "none"],
                    help="which prompt positions are edited")
     p.add_argument("--steps", type=int, default=None,
                    help="edit only the first N forward passes (prompt pass included)")
+    p.add_argument("--fade", type=int, default=0,
+                   help="after --steps, shrink the edit linearly over this many passes")
+    p.add_argument("--floor", type=float, default=0.0,
+                   help="fraction of the edit kept after --steps and --fade (default: none)")
+    p.add_argument("--target-table", type=Path, default=None,
+                   help="JSON file with per-target settings; replaces the method options")
     p.add_argument("--per-layer", action="store_true",
                    help="treat each layer in --layers as a separate configuration")
     p.add_argument("-k", "--num-questions", type=int, default=None)
+    p.add_argument("--first-question", type=int, default=0,
+                   help="skip this many questions first, e.g. to use a held-out part of the set")
     p.add_argument("--pairs", nargs="+", default=None, help="restrict to pairs like ar:de")
     p.add_argument("--shard", default=None,
                    help="i/n: keep the i-th of n slices of the source languages (for array jobs)")
@@ -62,51 +81,82 @@ def main() -> int:
         i, n = map(int, args.shard.split("/"))
         mine = set(sorted({s for s, _ in pairs})[i::n])
         pairs = [pr for pr in pairs if pr[0] in mine]
+    if (args.layers is None) == (args.target_table is None):
+        p.error("give exactly one of --layers and --target-table")
     sources = sorted({s for s, _ in pairs})
-    questions = load_questions(args.data_dir / "validation", sources, args.num_questions)
+    first = args.first_question
+    last = None if args.num_questions is None else first + args.num_questions
+    questions = {src: qs[first:] for src, qs in
+                 load_questions(args.data_dir / "validation", sources, last).items()}
     model_id = resolve(args.model)
     acts = args.acts / f"{model_id.split('/')[-1]}.pt" if args.acts.is_dir() else args.acts
     means = torch.load(acts)
-    layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
-    configs = [("baseline", [], 0.0)] if 0.0 in args.strengths else []
-    suffix = ("" if args.rank is None else f"_r{args.rank}") \
-        + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
-        + ("" if args.steps is None else f"_n{args.steps}") \
-        + (f"_{args.tag}" if args.tag else "")
-    configs += [(f"{args.method}_L{'-'.join(map(str, ls))}_s{st:g}{suffix}", ls, st)
-                for ls in layer_sets for st in args.strengths if st != 0.0]
+    tag = f"_{args.tag}" if args.tag else ""
+
+    # A configuration is (name, function from target language to a settings dict or None).
+    if args.target_table:
+        table = json.loads(args.target_table.read_text())
+        defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
+                    "steps": None, "fade": 0, "floor": 0.0, **table.get("default", {})}
+        per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
+        configs = [(f"table-{args.target_table.stem}{tag}",
+                    lambda tgt: per_target.get(tgt, defaults))]
+    else:
+        base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
+                "steps": args.steps, "fade": args.fade, "floor": args.floor}
+        suffix = ("" if args.rank is None else f"_r{args.rank}") \
+            + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
+            + ("" if args.steps is None else f"_n{args.steps}") \
+            + ("" if not args.fade else f"_f{args.fade}") \
+            + ("" if not args.floor else f"_m{args.floor:g}") + tag
+        layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
+        configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
+        for ls in layer_sets:
+            for st in args.strengths:
+                if st != 0.0:
+                    setting = {**base, "layers": ls, "strength": st}
+                    configs.append((f"{args.method}_L{'-'.join(map(str, ls))}_s{st:g}{suffix}",
+                                    lambda tgt, setting=setting: setting))
     track_dir = args.track if args.track != "t3" else f"t3/{args.t3_target}"
     model, tok = load(args.model)
-    subspaces = {}  # layer -> (basis, centre), built once per layer for the clamp method
+    subspaces = {}  # (layer, rank) -> (basis, centre), built once for the clamp method
 
-    def edits_for(src, tgt, layers, strength):
-        if args.method == "diffmean":
+    def edits_for(src, tgt, cfg):
+        layers, strength = cfg["layers"], cfg["strength"]
+        if cfg["method"] == "diffmean":
             delta = diffmean(means, src, tgt)
             return {l: Add(delta[l], strength) for l in layers}
+        if cfg["method"] == "gate":
+            return {l: gate(means[src][l], means[tgt][l], strength) for l in layers}
+        if cfg["method"] != "clamp":
+            raise ValueError(f"unknown method {cfg['method']!r}")
         out = {}
         for l in layers:
-            if l not in subspaces:
-                subspaces[l] = language_subspace(means, l, args.rank)
-            basis, centre = subspaces[l]
+            key = (l, cfg["rank"])
+            if key not in subspaces:
+                subspaces[key] = language_subspace(means, l, cfg["rank"])
+            basis, centre = subspaces[key]
             out[l] = Clamp(basis, centre, clamp_target(means, tgt, l, basis, centre), strength)
         return out
 
-    for name, layers, strength in configs:
+    for name, setting_for in configs:
         out_dir = args.out / model_id.split("/")[-1] / track_dir / name
         for i, (src, tgt) in enumerate(pairs, 1):
             path = out_dir / f"{src}_to_{tgt}.json"
             if path.exists():
                 print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: exists, skipping")
                 continue
+            cfg = setting_for(tgt)
+            schedule = {} if cfg is None else {
+                "edits": edits_for(src, tgt, cfg), "prompt": cfg["prompt_mode"],
+                "steps": cfg["steps"], "fade": cfg["fade"], "floor": cfg["floor"]}
             outputs = generate(model, tok, questions[src], max_new_tokens=args.max_new_tokens,
-                               batch_size=args.batch_size,
-                               edits=edits_for(src, tgt, layers, strength) or None,
-                               prompt=args.prompt_mode, steps=args.steps)
+                               batch_size=args.batch_size, **schedule)
             write_json(path, {
                 "source_language": src, "target_language": tgt, "model": model_id,
                 "method": name, "track": args.track,
                 "results": [{"question_idx": j, "input": q, "output": o, "original_prompt": q}
-                            for j, (q, o) in enumerate(zip(questions[src], outputs))],
+                            for j, (q, o) in enumerate(zip(questions[src], outputs), first)],
             })
             print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations", flush=True)
     return 0
