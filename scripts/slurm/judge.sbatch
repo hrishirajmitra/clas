@@ -9,7 +9,8 @@
 #SBATCH -t 04:00:00
 #SBATCH -o logs/%x-%j.out
 # LFS + judge relevance + LSS for every configuration under a generations directory.
-# The 8B judge in fp16 needs two 11 GB cards.
+# The 8B judge in fp16 needs two 11 GB cards; for full-length answers add --gres=gpu:3 on the
+# sbatch command line so the long inputs have headroom.
 # Usage: sbatch scripts/slurm/judge.sbatch <model-dir-name> <track-dir> [judge.py options]
 # Set GEN_ROOT to score another output tree, e.g. --export=ALL,GEN_ROOT=$HOME/clas-out/full
 set -euo pipefail

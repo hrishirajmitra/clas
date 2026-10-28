@@ -27,15 +27,28 @@ def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size
                                      enable_thinking=False) for c in conversations]
     order = sorted(range(len(texts)), key=lambda i: -len(texts[i]))
     replies = [None] * len(texts)
-    for start in range(0, len(order), batch_size):
-        idx = order[start:start + batch_size]
-        enc = tok([texts[i] for i in idx], return_tensors="pt", padding=True,
-                  add_special_tokens=False).to(input_device(model))
-        gen = model.generate(**enc, do_sample=False, max_new_tokens=max_new_tokens,
-                             pad_token_id=tok.pad_token_id)
-        decoded = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
+    def run(idx):
+        """Judge the items in `idx`; on out-of-memory split the batch and retry each half."""
+        try:
+            enc = tok([texts[i] for i in idx], return_tensors="pt", padding=True,
+                      add_special_tokens=False).to(input_device(model))
+            gen = model.generate(**enc, do_sample=False, max_new_tokens=max_new_tokens,
+                                 pad_token_id=tok.pad_token_id)
+            decoded = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
+        except torch.OutOfMemoryError:
+            if len(idx) == 1:
+                raise
+            enc = gen = None
+            torch.cuda.empty_cache()
+            half = len(idx) // 2
+            run(idx[:half])
+            run(idx[half:])
+            return
         for i, text in zip(idx, decoded):
             replies[i] = text
+
+    for start in range(0, len(order), batch_size):
+        run(order[start:start + batch_size])
     return replies
 
 
