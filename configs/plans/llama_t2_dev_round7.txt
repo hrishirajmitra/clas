@@ -1,0 +1,9 @@
+# Llama, ten-pair T2 dev subset, 30 questions per pair.
+# Round seven: language means measured on chat replies (--context answer) instead of bare text.
+# The vector norms may differ from the bare-text ones, so the single-layer strength is swept.
+common --model llama --track t2 -k 30 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-answer.pt --tag answer-k30
+
+--layers 20 --strengths 0.5 0.75 1
+--layers 16 18 20 --strengths 0.35
+--layers 16 18 20 --strengths 0.35 --steps 16
+--method gate --layers 16 18 20 --strengths 0.5
