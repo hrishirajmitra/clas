@@ -1,0 +1,14 @@
+# Llama, ten-pair T2 dev subset, 30 questions per pair, vectors without BOS.
+# Round six: closed-loop gate and fading schedules, against the round-five best
+# (layers 16/18/20, strength 0.35, first 16 passes).
+common --model llama --track t2 -k 30 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag nobos-k30
+
+# Gate: move along the source-to-target direction only as far as the target mean
+--method gate --layers 20 --strengths 1
+--method gate --layers 16 18 20 --strengths 0.5
+--method gate --layers 16 18 20 --strengths 1
+--method gate --layers 12 14 16 18 20 22 --strengths 0.5
+# Fade instead of a hard stop
+--layers 16 18 20 --strengths 0.35 --steps 16 --fade 16
+--layers 16 18 20 --strengths 0.35 --steps 16 --floor 0.3
+--layers 16 18 20 --strengths 0.35 --steps 8 --fade 24 --floor 0.2
