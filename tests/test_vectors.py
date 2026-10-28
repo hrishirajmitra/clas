@@ -65,3 +65,15 @@ def test_language_subspace_spans_the_mean_differences():
         coords = clamp_target(means, c, 1, basis, centre)
         assert torch.allclose(coords @ basis + centre, means[c][1], atol=1e-4)
     assert language_subspace(means, layer=1, rank=2)[0].shape == (2, 16)
+
+
+def test_counted_mask_selects_which_tokens_are_summed(tiny_model):
+    ids = torch.randint(0, 64, (2, 6))
+    mask = torch.ones_like(ids)
+    counted = torch.zeros_like(ids, dtype=torch.bool)
+    counted[:, 3:] = True  # only the second half of each sequence
+    sums, count = layer_sums(tiny_model, ids, mask, counted=counted)
+    assert count == 6
+    with torch.no_grad():
+        hs = tiny_model(input_ids=ids, attention_mask=mask, output_hidden_states=True).hidden_states
+    assert torch.allclose(sums[0], hs[1][counted].float().sum(dim=0), atol=1e-4)

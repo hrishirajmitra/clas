@@ -7,8 +7,11 @@ from .models import input_device
 
 
 @torch.no_grad()
-def layer_sums(model, input_ids, attention_mask, skip_first: bool = False):
+def layer_sums(model, input_ids, attention_mask, skip_first: bool = False, counted=None):
     """Sum of each layer's output hidden state over non-pad tokens.
+
+    `counted`, if given, is a boolean mask of the same shape that replaces the attention mask
+    when choosing which tokens enter the sum (the model still attends to every real token).
 
     Returns (sums, count): sums has shape (n_layers, hidden), float32 on CPU,
     and count is the number of tokens that contributed. With `skip_first` the first
@@ -17,7 +20,7 @@ def layer_sums(model, input_ids, attention_mask, skip_first: bool = False):
     a language's sentences tokenise.
     """
     layers = decoder_layers(model)
-    mask = attention_mask.bool()
+    mask = attention_mask.bool() if counted is None else counted.bool()
     if skip_first:
         first = mask.int().argmax(dim=1)  # index of the first real token (handles either padding side)
         mask = mask.clone()
@@ -54,6 +57,39 @@ def mean_activations(model, tok, texts: list, batch_size: int = 16,
         enc = tok(texts[i:i + batch_size], return_tensors="pt", padding=True,
                   truncation=True, max_length=max_length)
         sums, n = layer_sums(model, enc["input_ids"], enc["attention_mask"], skip_first)
+        total = sums if total is None else total + sums
+        count += n
+    return total / count
+
+
+def mean_answer_activations(model, tok, prompts: list, answers: list, batch_size: int = 16,
+                            max_length: int = 128) -> torch.Tensor:
+    """Mean activation per layer over the tokens of `answers`, each placed in the assistant
+    turn of a chat whose user turn is the matching entry of `prompts`.
+
+    This measures a language where steering is applied: while the model writes a reply, rather
+    than on bare text. Prompt and template tokens are attended to but not averaged.
+    Returns a (n_layers, hidden) float32 tensor.
+    """
+    from .generate import chat_text
+
+    rows = []
+    for prompt, answer in zip(prompts, answers):
+        head = tok(chat_text(tok, prompt), add_special_tokens=False)["input_ids"]
+        body = tok(answer, add_special_tokens=False)["input_ids"][:max_length]
+        rows.append((head, body))
+    total, count = None, 0
+    for i in range(0, len(rows), batch_size):
+        batch = rows[i:i + batch_size]
+        width = max(len(h) + len(b) for h, b in batch)
+        ids = torch.full((len(batch), width), tok.pad_token_id, dtype=torch.long)
+        attention = torch.zeros((len(batch), width), dtype=torch.long)
+        counted = torch.zeros((len(batch), width), dtype=torch.bool)
+        for r, (head, body) in enumerate(batch):
+            ids[r, :len(head) + len(body)] = torch.tensor(head + body)
+            attention[r, :len(head) + len(body)] = 1
+            counted[r, len(head):len(head) + len(body)] = True
+        sums, n = layer_sums(model, ids, attention, counted=counted)
         total = sums if total is None else total + sums
         count += n
     return total / count
