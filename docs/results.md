@@ -344,3 +344,23 @@ Observations:
   damage from steering accumulates over the answer rather than coming from the first tokens.
 - Current best for Llama on low-resource targets: layers 16, 18, 20, s=0.35, first 16 passes,
   about four points above the single-layer reference on 300 answers.
+
+## Llama, T1 subset, 30-question check of the low-resource setting
+
+Plan: `configs/plans/llama_t1_dev_k30.txt`. Six T1 pairs, 180 answers per row, vectors without BOS.
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition | layer 20, s=0.75, every pass | 0.983 | 0.944 | **0.963** |
+| addition, 3 layers | 16, 18, 20, s=0.35, every pass | 0.978 | 0.933 | 0.955 |
+| addition, 3 layers | 16, 18, 20, s=0.35, first 16 passes | 0.894 | 0.936 | 0.915 |
+
+Observations:
+- Early stopping, the best setting on low-resource targets, loses nine points of LFS on
+  high-resource pairs with no relevance gain. On T1 the answers do not loop, so there is nothing
+  for it to fix, and some answers return to the source language once the edit stops.
+- The reference scores 0.963 on 30 questions against 0.987 on the first 10, the same optimism
+  seen on T2.
+
+Decision for Llama: single layer 20 at s=0.75 for T1; layers 16, 18, 20 at s=0.35 for the first
+16 passes for T2. The configuration is chosen per track, and may need to be per target.
