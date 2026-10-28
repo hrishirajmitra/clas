@@ -95,3 +95,44 @@ def test_last_prompt_mode_only_touches_final_position(tiny_model):
         edited = _logits(tiny_model, ids)
     assert torch.allclose(base[:, :-1], edited[:, :-1], atol=1e-6)
     assert not torch.allclose(base[:, -1], edited[:, -1])
+
+
+def test_schedule_weight_fades_to_the_floor():
+    from steer.hooks import schedule_weight
+
+    assert schedule_weight(100) == 1.0  # no step limit
+    assert [schedule_weight(s, steps=2) for s in range(4)] == [1.0, 1.0, 0.0, 0.0]
+    fading = [schedule_weight(s, steps=2, fade=3, floor=0.2) for s in range(7)]
+    assert fading[:2] == [1.0, 1.0] and fading[5:] == [0.2, 0.2]
+    assert all(a > b for a, b in zip(fading[1:5], fading[2:6]))  # strictly falling in between
+
+
+def test_floor_keeps_a_fraction_of_the_edit(tiny_model):
+    from steer.hooks import Add, intervene
+
+    ids = torch.randint(0, 64, (1, 5))
+    vec = torch.ones(16)
+    with intervene(tiny_model, {1: Add(vec, 5.0)}, steps=0, floor=0.4):
+        faded = _logits(tiny_model, ids)
+    with intervene(tiny_model, {1: Add(vec, 2.0)}):
+        direct = _logits(tiny_model, ids)
+    assert torch.allclose(faded, direct, atol=1e-5)
+
+
+def test_gate_moves_states_up_to_the_target_and_no_further():
+    from steer.hooks import gate
+
+    torch.manual_seed(0)
+    src, tgt = torch.randn(16), torch.randn(16)
+    unit = (tgt - src) / (tgt - src).norm()
+    edit = gate(src, tgt)
+    coord = lambda h: (h - src) @ unit
+    full = (tgt - src).norm()
+    below = src + torch.randn(4, 16) * 0.1
+    assert torch.allclose(coord(edit(below)), full.expand(4), atol=1e-5)
+    beyond = tgt + 2.0 * unit
+    assert torch.allclose(edit(beyond), beyond)  # already past the target: untouched
+    off = torch.eye(16) - torch.outer(unit, unit)
+    assert torch.allclose(edit(below) @ off, below @ off, atol=1e-5)
+    half = gate(src, tgt, strength=0.5)(src)
+    assert torch.allclose(coord(half), full / 2, atol=1e-5)

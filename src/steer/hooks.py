@@ -31,39 +31,75 @@ class Clamp:
     the k target coordinates. With strength 1 the coordinates of `h - centre` in the subspace
     are replaced by `target`; the part of h orthogonal to the subspace is never touched.
     Unlike addition, a state that already sits at the target is left unchanged.
+    With `raise_only` a coordinate is only ever increased: a state at or beyond the target
+    is left alone, so the edit acts as a gate that closes once the target is reached.
     """
 
     def __init__(self, basis: torch.Tensor, centre: torch.Tensor, target: torch.Tensor,
-                 strength: float = 1.0):
+                 strength: float = 1.0, raise_only: bool = False):
         self.basis, self.centre, self.target, self.strength = basis, centre, target, strength
+        self.raise_only = raise_only
 
     def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
         kw = dict(device=hidden.device, dtype=hidden.dtype)
         basis, centre, target = self.basis.to(**kw), self.centre.to(**kw), self.target.to(**kw)
-        coords = (hidden - centre) @ basis.T
-        return hidden + self.strength * ((target - coords) @ basis)
+        gap = target - (hidden - centre) @ basis.T
+        if self.raise_only:
+            gap = gap.clamp(min=0)
+        return hidden + self.strength * (gap @ basis)
 
 
-def _apply(output, edit, last_only: bool):
+def gate(source_mean: torch.Tensor, target_mean: torch.Tensor, strength: float = 1.0) -> Clamp:
+    """Closed-loop version of difference-of-means steering for one layer.
+
+    Along the unit direction from the source mean to the target mean, a state is moved up to
+    `strength` of the way to the target mean's coordinate and never past it. A state that is
+    already as far along as the target mean is not edited, and the edit resumes if a later
+    state falls back.
+    """
+    delta = target_mean - source_mean
+    norm = delta.norm()
+    return Clamp((delta / norm)[None], source_mean, norm[None], strength, raise_only=True)
+
+
+def _apply(output, edit, last_only: bool, weight: float = 1.0):
     hidden = output[0] if isinstance(output, tuple) else output
     if last_only:
         new = hidden.clone()
         new[:, -1] = edit(hidden[:, -1])
     else:
         new = edit(hidden)
+    if weight != 1.0:
+        new = hidden + weight * (new - hidden)
     return (new,) + output[1:] if isinstance(output, tuple) else new
 
 
+def schedule_weight(step: int, steps: int = None, fade: int = 0, floor: float = 0.0) -> float:
+    """Fraction of the edit applied at forward pass `step` (0 is the prompt pass).
+
+    The first `steps` passes get the full edit. Over the next `fade` passes the weight falls
+    linearly, and from then on it stays at `floor`. `steps=None` means full strength throughout.
+    """
+    if steps is None or step < steps:
+        return 1.0
+    if step - steps < fade:
+        return 1.0 - (1.0 - floor) * (step - steps + 1) / (fade + 1)
+    return floor
+
+
 @contextmanager
-def intervene(model, edits: dict, prompt: str = "all", steps: int = None):
+def intervene(model, edits: dict, prompt: str = "all", steps: int = None,
+              fade: int = 0, floor: float = 0.0):
     """Apply `edits[layer]` (a callable hidden -> hidden) to each listed layer's output.
 
     The schedule assumes one cached generation per context: the first forward pass carries
     the whole prompt and every later pass carries one new token.
       prompt: "all" edits every prompt position, "last" only the final one (the position
               that predicts the first generated token), "none" leaves the prompt pass alone.
-      steps:  number of forward passes that are edited (the prompt pass counts as the first);
-              None edits every pass.
+      steps:  number of forward passes that get the full edit (the prompt pass counts as the
+              first); None edits every pass.
+      fade:   after `steps`, number of passes over which the edit shrinks linearly.
+      floor:  fraction of the edit that remains once the fade is over (0 switches it off).
     Hooks are always removed on exit, even if generation raises.
     """
     if prompt not in ("all", "last", "none"):
@@ -77,11 +113,10 @@ def intervene(model, edits: dict, prompt: str = "all", steps: int = None):
         def hook(_mod, _inp, out):
             nonlocal calls
             step, calls = calls, calls + 1
-            if steps is not None and step >= steps:
+            weight = schedule_weight(step, steps, fade, floor)
+            if weight == 0.0 or (step == 0 and prompt == "none"):
                 return out
-            if step == 0 and prompt == "none":
-                return out
-            return _apply(out, edit, last_only=(step == 0 and prompt == "last"))
+            return _apply(out, edit, last_only=(step == 0 and prompt == "last"), weight=weight)
         return hook
 
     try:
