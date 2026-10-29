@@ -18,8 +18,11 @@ With --target-table the method and its settings come from a JSON file instead, s
 language can have its own:
     {"default": {"method": "diffmean", "layers": [20], "strength": 0.75},
      "targets": {"sw": {"method": "clamp", "layers": [20], "strength": 1}}}
-Keys are the option names (method, layers, strength, rank, prompt_mode, steps, fade, floor);
-a target's entry overrides the default key by key.
+Keys are the option names (method, layers, strength, rank, prompt_mode, steps, fade, floor,
+away); a target's entry overrides the default key by key.
+
+--away uk=0.5 adds 0.5 * (target mean - Ukrainian mean) to a diffmean vector, to keep answers
+from sliding into a closely related language. In a table the key is "away": {"uk": 0.5}.
 """
 
 import argparse
@@ -32,7 +35,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.models import load, resolve
 from steer.hooks import Add, Clamp, gate
-from steer.vectors import clamp_target, diffmean, language_subspace
+from steer.vectors import clamp_target, language_subspace
 
 
 def main() -> int:
@@ -59,6 +62,8 @@ def main() -> int:
                    help="after --steps, shrink the edit linearly over this many passes")
     p.add_argument("--floor", type=float, default=0.0,
                    help="fraction of the edit kept after --steps and --fade (default: none)")
+    p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
+                   help="diffmean: also push away from these languages' means")
     p.add_argument("--target-table", type=Path, default=None,
                    help="JSON file with per-target settings; replaces the method options")
     p.add_argument("--per-layer", action="store_true",
@@ -97,18 +102,21 @@ def main() -> int:
     if args.target_table:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
-                    "steps": None, "fade": 0, "floor": 0.0, **table.get("default", {})}
+                    "steps": None, "fade": 0, "floor": 0.0, "away": {},
+                    **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
                     lambda tgt: per_target.get(tgt, defaults))]
     else:
+        away = {k: float(v) for k, v in (item.split("=") for item in args.away)}
         base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
-                "steps": args.steps, "fade": args.fade, "floor": args.floor}
+                "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
             + ("" if not args.fade else f"_f{args.fade}") \
-            + ("" if not args.floor else f"_m{args.floor:g}") + tag
+            + ("" if not args.floor else f"_m{args.floor:g}") \
+            + "".join(f"_a{k}{v:g}" for k, v in away.items()) + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
         configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
         for ls in layer_sets:
@@ -124,7 +132,10 @@ def main() -> int:
     def edits_for(src, tgt, cfg):
         layers, strength = cfg["layers"], cfg["strength"]
         if cfg["method"] == "diffmean":
-            delta = diffmean(means, src, tgt)
+            delta = means[tgt] - means[src]
+            for other, weight in cfg["away"].items():
+                if other != tgt:
+                    delta = delta + weight * (means[tgt] - means[other])
             return {l: Add(delta[l], strength) for l in layers}
         if cfg["method"] == "gate":
             return {l: gate(means[src][l], means[tgt][l], strength) for l in layers}
