@@ -1,0 +1,10 @@
+# tiny-aya, Russian targets, full-length answers (the slide into Ukrainian only shows after a
+# sentence or two), 30 questions per pair. Does pushing away from the Ukrainian mean stop it?
+common --model tiny-aya --track t1 -k 30 --max-new-tokens 1024 --pairs hi:ru es:ru en:ru fr:ru --acts $CLAS_OUT/acts/tiny-aya-global.pt --tag ru-k30
+
+--layers 12 --strengths 2
+--layers 12 --strengths 2 --away uk=0.25
+--layers 12 --strengths 2 --away uk=0.5
+--layers 12 --strengths 2 --away uk=1
+--method gate --layers 12 --strengths 1
+--method gate --layers 8 12 16 --strengths 1
