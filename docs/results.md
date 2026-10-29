@@ -364,3 +364,45 @@ Observations:
 
 Decision for Llama: single layer 20 at s=0.75 for T1; layers 16, 18, 20 at s=0.35 for the first
 16 passes for T2. The configuration is chosen per track, and may need to be per target.
+
+## tiny-aya, full T1 track
+
+First full-track run: all 90 T1 pairs, all 70 validation questions, up to 1024 new tokens,
+layer 12 at s=2 with the original (with-BOS) vectors. 6300 answers, local judge, none unparsed.
+Judge inputs were cut to the first 4000 characters of each answer to fit two 11 GB cards, which
+the official scorer does not do.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| layer 12, s=2 | 0.947 | 0.968 | **0.957** |
+
+The six-pair, 10-question, 128-token dev figure for the same setting was 0.979.
+
+By target language (LFS / OR, nine sources each):
+
+| ar | de | en | es | fr | hi | ja | ko | ru | zh |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.994 / 0.979 | 0.983 / 0.983 | 1.000 / 0.978 | 0.989 / 0.990 | 0.994 / 0.987 | 0.965 / 0.979 | 0.892 / 0.920 | 0.992 / 0.910 | 0.838 / 0.989 | 0.825 / 0.965 |
+
+What the misses are (`scripts/lid_report.py`; "?" means the label's confidence is under 0.9):
+
+| target | hits | misses |
+|---|---:|---|
+| ru | 528 / 630 | 88 Ukrainian, 13 Russian? |
+| zh | 520 / 630 | 97 Chinese?, 9 English |
+| ja | 562 / 630 | 43 Chinese?, 10 Japanese?, 6 Chinese |
+| hi | 608 / 630 | 21 Hindi? |
+| de, es | 619, 623 / 630 | 9 and 6 English |
+
+Observations:
+- Three targets account for nearly all the lost LFS, and each for a different reason.
+- Russian: answers open in Russian and slide into Ukrainian after a sentence or two. hi>ru scores
+  0.000 for this reason with relevance 0.993; es>ru shows the same leak more mildly. The 128-token
+  dev runs were too short to show it. Ukrainian is among the cached languages, so a correction
+  along (Russian mean - Ukrainian mean) can be tested without new data.
+- Chinese: the answers are Chinese, but the identifier's confidence falls under 0.9 and the
+  script fallback also fails, which needs at least 90% of letters to be Han. English terms,
+  names and code in the answer are the likely cause; to be checked on the texts.
+- Japanese: mostly the same low-confidence pattern, labelled as Chinese.
+- Relevance is lowest for Korean (0.910) and Japanese (0.920) targets.
+- Source language matters less, apart from Hindi (LFS 0.851, all of it from hi>ru).
