@@ -453,3 +453,71 @@ Observations:
 - Different targets prefer different settings, so the next step is a per-target table
   (`configs/targets/llama_v2.json`, chosen from these rows) checked on validation questions
   30 to 69, which were not used here (`configs/plans/llama_t2_heldout.txt`).
+
+## tiny-aya, Russian targets sliding into Ukrainian
+
+Plan: `configs/plans/aya_t1_ru_drift.txt`. Four Russian-target pairs (hi, es, en, fr sources),
+30 questions each, up to 1024 new tokens, layer 12 at s=2. `--away uk=w` adds
+w * (Russian mean - Ukrainian mean) to the steering vector.
+
+| setting | LFS | OR | LSS | hi>ru LFS |
+|---|---:|---:|---:|---:|
+| reference | 0.642 | 1.000 | 0.782 | 0.000 |
+| away from Ukrainian, w=0.25 | 0.950 | 0.992 | 0.970 | 0.833 |
+| away from Ukrainian, w=0.5 | 0.958 | 0.992 | 0.975 | 0.967 |
+| away from Ukrainian, w=1 | 0.992 | 1.000 | **0.996** | 1.000 |
+| gate, layer 12, s=1 | 0.733 | 0.925 | 0.818 | 0.867 |
+| gate, layers 8, 12, 16, s=1 | 0.758 | 0.883 | 0.816 | 0.900 |
+
+Observations:
+- Pushing away from the neighbouring language removes the drift with no loss of relevance:
+  one answer in 120 misses at w=1, against 43 without it.
+- The gate helps hi>ru but breaks en>ru (LFS 0.30), so it is not a fix here.
+- Next: confirm on all nine Russian-target pairs with 70 questions
+  (`configs/plans/aya_t1_ru_full.txt`), then try the same push for other close pairs
+  (Ukrainian away from Russian, Czech away from Slovak, Japanese away from Chinese).
+
+## Llama, round seven: language means measured on chat replies
+
+Plan: `configs/plans/llama_t2_dev_round7.txt`. Each training sentence is placed as the
+assistant's reply to a different sentence in another language, and only the reply's tokens are
+averaged (`cache_activations.py --context answer`). Same ten T2 pairs, 30 questions.
+
+| setting | reply means: LFS / OR / LSS | bare-text means: LSS |
+|---|---|---:|
+| layer 20, s=0.5 | 0.043 / 0.963 / 0.083 | - |
+| layer 20, s=0.75 | 0.823 / 0.875 / 0.848 | 0.846 |
+| layer 20, s=1 | 0.837 / 0.785 / 0.810 | - |
+| layers 16, 18, 20, s=0.35 | 0.880 / 0.832 / 0.855 | 0.841 |
+| layers 16, 18, 20, s=0.35, first 16 passes | 0.833 / 0.887 / 0.859 | 0.888 |
+| gate, layers 16, 18, 20, s=0.5 | 0.810 / 0.920 / 0.862 | 0.841 |
+
+Observations:
+- No gain. The reply-context means behave like the bare-text ones: slightly better when applied
+  at every pass, worse with the 16-pass stop, and Maltese and Persian fail in the same way.
+  Where the means are measured is not what limits these targets.
+- The switch is abrupt: at layer 20, s=0.5 changes the language in 4% of answers and s=0.75
+  in 82%.
+
+## Llama, T2: per-target table on held-out questions
+
+Plan: `configs/plans/llama_t2_heldout.txt`. Validation questions 30 to 69 (400 answers per row),
+none of which were used to choose settings. The table (`configs/targets/llama_v2.json`) gives
+each target the setting that did best for it in round six.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| per-target table | 0.893 | 0.853 | **0.872** |
+| layers 16, 18, 20, s=0.35, first 16 passes | 0.875 | 0.840 | 0.857 |
+| layer 20, s=0.75, every pass | 0.857 | 0.828 | 0.842 |
+
+Observations:
+- The table keeps a lead of about 1.5 points on unseen questions, far less than the 0.92 its
+  rows added up to on the questions it was chosen from. The single best setting also drops, from
+  0.888 to 0.857, so about three points of every earlier T2 figure were selection optimism.
+- Eight targets are at LFS 0.93 to 1.00 under the table. What is left (`scripts/lid_report.py`):
+  Maltese 13 of 40, with 20 of the 27 misses in English and the rest loops or Swahili-like text;
+  Persian 31 of 40, the misses being Persian or Dari under the confidence bar; Norwegian loses
+  3 to Danish and Ukrainian 3 to Russian.
+- The Maltese dev pair has an English source, and English is where the answers return once the
+  edit stops. A Maltese-only sweep over three sources is next (`configs/plans/llama_mt_sweep.txt`).
