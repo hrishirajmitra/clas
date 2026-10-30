@@ -406,3 +406,50 @@ Observations:
 - Japanese: mostly the same low-confidence pattern, labelled as Chinese.
 - Relevance is lowest for Korean (0.910) and Japanese (0.920) targets.
 - Source language matters less, apart from Hindi (LFS 0.851, all of it from hi>ru).
+
+## Llama, round six: closed-loop gate and fading schedules
+
+Plans: `configs/plans/llama_t2_dev_round6.txt`, `configs/plans/llama_t1_dev_round6.txt`.
+30 questions per pair, 128 new tokens, vectors without BOS. The gate moves a state along the
+source-to-target direction only as far as the target mean and leaves it alone once there. A fade
+shrinks the edit over some passes after the stop; a floor keeps a fraction of it for good.
+
+T2, ten pairs (300 answers per row):
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition, 3 layers (round five best) | s=0.35, first 16 passes | 0.880 | 0.896 | **0.888** |
+| addition, 3 layers | first 16 passes, then fade over 16 | 0.887 | 0.857 | 0.872 |
+| addition, 3 layers | first 16 passes, then 30% kept | 0.880 | 0.867 | 0.873 |
+| addition, 3 layers | first 8 passes, fade over 24 to 20% | 0.887 | 0.860 | 0.873 |
+| gate | layer 20, s=1 | 0.840 | 0.890 | 0.864 |
+| gate, 3 layers | 16, 18, 20, s=1 | 0.873 | 0.857 | 0.865 |
+| gate, 3 layers | 16, 18, 20, s=0.5 | 0.790 | 0.900 | 0.841 |
+| gate, 6 layers | 12 to 22, s=0.5 | 0.813 | 0.860 | 0.836 |
+
+T1, six pairs (180 answers per row):
+
+| method | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| addition (reference) | layer 20, s=0.75 | 0.983 | 0.944 | 0.963 |
+| gate, 3 layers | 16, 18, 20, s=0.5 | 0.967 | 0.964 | **0.965** |
+| gate | layer 20, s=1 | 0.961 | 0.944 | 0.953 |
+| addition, 3 layers | first 16 passes, then 30% kept | 0.950 | 0.953 | 0.951 |
+| addition, 3 layers | first 16 passes, then fade over 16 | 0.933 | 0.939 | 0.936 |
+| addition, 3 layers | first 16 passes (hard stop) | 0.894 | 0.936 | 0.915 |
+
+Observations:
+- No single setting improves on the round-five best for T2 or the reference for T1; the
+  differences at the top are within what 180 to 300 answers can resolve.
+- The gate beats ungated addition applied at every pass on T2 (0.865 against 0.841 to 0.846) and
+  matches the reference on T1 with the highest relevance seen there (0.964). It is the best
+  setting so far that needs no step count.
+- Fading recovers most of what a hard stop loses on T1 (0.951 against 0.915) but gives up
+  relevance on T2, so it does not unify the two tracks.
+- By target, eight of the ten T2 languages reach LFS 0.93 or more with relevance 0.87 to 0.98
+  under some setting. The gap is Maltese (no setting has both: LFS 0.47 comes with relevance
+  0.27, relevance 0.83 with LFS 0.40), Persian (LFS 0.60 to 0.73 whatever the method) and, less
+  so, Swahili relevance. Ukrainian under the three-layer gate drops to LFS 0.63 to 0.80.
+- Different targets prefer different settings, so the next step is a per-target table
+  (`configs/targets/llama_v2.json`, chosen from these rows) checked on validation questions
+  30 to 69, which were not used here (`configs/plans/llama_t2_heldout.txt`).
