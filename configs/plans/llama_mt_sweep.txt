@@ -1,0 +1,13 @@
+# Llama, Maltese targets only, three source languages, 30 questions per pair.
+# Maltese is the one T2 target where no setting has both language and relevance: answers stay in
+# or return to English, or loop. Look for a setting specific to it.
+common --model llama --track t2 -k 30 --max-new-tokens 128 --pairs en:mt ar:mt fr:mt --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag mt-k30
+
+--layers 16 18 20 --strengths 0.35 --steps 16
+--layers 16 18 20 --strengths 0.35 --steps 16 --away en=0.5
+--layers 16 18 20 --strengths 0.35 --steps 32
+--layers 16 18 20 --strengths 0.25
+--layers 16 18 20 --strengths 0.25 --away en=0.5
+--layers 20 --strengths 1 --steps 32
+--per-layer --layers 12 16 24 --strengths 0.75 1
+--layers 8 10 12 14 16 18 20 22 --strengths 0.15

@@ -1,0 +1,5 @@
+# tiny-aya, all nine Russian-target T1 pairs, all 70 questions, full-length answers, with the
+# push away from Ukrainian that fixed the drift on the 30-question check.
+common --model tiny-aya --track t1 --pairs ar:ru de:ru en:ru es:ru fr:ru hi:ru ja:ru ko:ru zh:ru --acts $CLAS_OUT/acts/tiny-aya-global.pt --out $CLAS_OUT/full
+
+--layers 12 --strengths 2 --away uk=1
