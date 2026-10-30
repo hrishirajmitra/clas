@@ -1,0 +1,14 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75},
+  "targets": {
+    "mt": {"layers": [16, 18, 20], "strength": 0.35, "steps": 16},
+    "sw": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
+    "tr": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
+    "fa": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "cs": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "vi": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "th": {"method": "gate", "layers": [20], "strength": 1},
+    "uk": {"method": "gate", "layers": [20], "strength": 1},
+    "el": {"method": "gate", "layers": [20], "strength": 1}
+  }
+}

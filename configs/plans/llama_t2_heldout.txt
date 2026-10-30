@@ -1,0 +1,7 @@
+# Llama, ten-pair T2 dev subset, validation questions 30 to 69 (not used to choose settings).
+# Does the per-target table picked on questions 0 to 29 beat one setting for all targets?
+common --model llama --track t2 --first-question 30 -k 40 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag nobos-held
+
+--target-table configs/targets/llama_v2.json
+--layers 16 18 20 --strengths 0.35 --steps 16
+--layers 20 --strengths 0.75
