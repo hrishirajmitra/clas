@@ -45,6 +45,8 @@ def main() -> int:
     p.add_argument("--t3-target", default="ja", choices=L.T3_TARGETS)
     p.add_argument("--acts", type=Path, required=True,
                    help="file from cache_activations.py, or the directory holding <model>.pt")
+    p.add_argument("--src-acts", type=Path, default=None,
+                   help="take the source language's mean from this file instead of --acts")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("generations"))
     p.add_argument("--layers", type=int, nargs="+", default=None)
@@ -96,6 +98,7 @@ def main() -> int:
     model_id = resolve(args.model)
     acts = args.acts / f"{model_id.split('/')[-1]}.pt" if args.acts.is_dir() else args.acts
     means = torch.load(acts)
+    src_means = torch.load(args.src_acts) if args.src_acts else means
     tag = f"_{args.tag}" if args.tag else ""
 
     # A configuration is (name, function from target language to a settings dict or None).
@@ -132,13 +135,13 @@ def main() -> int:
     def edits_for(src, tgt, cfg):
         layers, strength = cfg["layers"], cfg["strength"]
         if cfg["method"] == "diffmean":
-            delta = means[tgt] - means[src]
+            delta = means[tgt] - src_means[src]
             for other, weight in cfg["away"].items():
                 if other != tgt:
                     delta = delta + weight * (means[tgt] - means[other])
             return {l: Add(delta[l], strength) for l in layers}
         if cfg["method"] == "gate":
-            return {l: gate(means[src][l], means[tgt][l], strength) for l in layers}
+            return {l: gate(src_means[src][l], means[tgt][l], strength) for l in layers}
         if cfg["method"] != "clamp":
             raise ValueError(f"unknown method {cfg['method']!r}")
         out = {}
