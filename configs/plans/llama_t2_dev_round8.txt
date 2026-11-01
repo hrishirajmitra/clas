@@ -1,0 +1,12 @@
+# Llama, ten-pair T2 dev subset, validation questions 30 to 69.
+# Round eight: vectors from the model's own replies. Target mean: replies written in the target
+# language because the prompt asked for it (offline only). Source mean: replies to a plain
+# question in the source language. Both measured on questions 0 to 29, so these 40 are unseen.
+# Compare with the nobos-held rows (per-target table 0.872, 16-pass stop 0.857).
+common --model llama --track t2 --first-question 30 -k 40 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-instr.pt --src-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-plain.pt --tag instr-held
+
+--layers 20 --strengths 0.5 0.75 1
+--layers 16 18 20 --strengths 0.25 0.35
+--layers 16 18 20 --strengths 0.35 --steps 16
+--method gate --layers 16 18 20 --strengths 1
+--method gate --layers 20 --strengths 1
