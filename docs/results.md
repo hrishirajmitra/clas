@@ -521,3 +521,32 @@ Observations:
   3 to Danish and Ukrainian 3 to Russian.
 - The Maltese dev pair has an English source, and English is where the answers return once the
   edit stops. A Maltese-only sweep over three sources is next (`configs/plans/llama_mt_sweep.txt`).
+
+## Llama, Maltese-only sweep
+
+Plan: `configs/plans/llama_mt_sweep.txt`. Three pairs (en, ar, fr sources to Maltese),
+30 questions each, 128 new tokens, vectors without BOS.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| layers 16, 18, 20, s=0.35, first 16 passes (current) | 0.578 | 0.670 | **0.620** |
+| same, first 32 passes | 0.611 | 0.512 | 0.557 |
+| same, 16 passes, away from English w=0.5 | 0.656 | 0.480 | 0.554 |
+| layer 20, s=1, first 32 passes | 0.589 | 0.504 | 0.543 |
+| eight layers 8 to 22, s=0.15 | 0.433 | 0.606 | 0.505 |
+| layer 16, s=1 | 0.767 | 0.359 | 0.489 |
+| layer 16, s=0.75 | 0.322 | 0.750 | 0.451 |
+| layer 24, s=0.75 / s=1 | 0.278 / 0.522 | 0.640 / 0.273 | 0.387 / 0.359 |
+| layers 16, 18, 20, s=0.25, away from English w=0.5 | 0.678 | 0.221 | 0.334 |
+| layers 16, 18, 20, s=0.25 | 0.189 | 0.833 | 0.308 |
+| layer 12, s=0.75 / s=1 | 0.000 / 0.011 | 0.939 / 0.761 | 0.000 / 0.022 |
+
+Observations:
+- Nothing beats the current setting. Every row sits on the same trade-off: more Maltese means
+  less relevance, at any layer, strength, duration or number of layers.
+- Pushing away from English raises LFS a little and costs far more relevance, unlike the
+  Russian and Ukrainian case: the answers that are not Maltese are not a near-miss language,
+  they are the model failing to write Maltese.
+- Layer 12 does not switch the language at all at strengths that work at layer 20.
+- Conclusion: for Maltese the limit is not the schedule or the layer but the vector. Next try
+  is a target mean taken from the model's own Maltese replies (round eight).
