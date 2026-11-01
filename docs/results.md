@@ -550,3 +550,21 @@ Observations:
 - Layer 12 does not switch the language at all at strengths that work at layer 20.
 - Conclusion: for Maltese the limit is not the schedule or the layer but the vector. Next try
   is a target mean taken from the model's own Maltese replies (round eight).
+
+## tiny-aya, Russian targets at full scale
+
+Plan: `configs/plans/aya_t1_ru_full.txt`. All nine Russian-target T1 pairs, 70 questions, up to
+1024 new tokens, layer 12 at s=2 plus 1 * (Russian mean - Ukrainian mean). 630 answers, judge
+inputs cut to 4000 characters as in the full T1 run.
+
+| Russian targets | LFS | OR | LSS |
+|---|---:|---:|---:|
+| reference (from the full T1 run) | 0.838 | 0.989 | 0.907 |
+| away from Ukrainian, w=1 | 0.994 | 0.989 | **0.991** |
+
+626 of 630 answers are identified as Russian (528 before); the four misses are Russian under
+the confidence bar and none is Ukrainian. Relevance is unchanged.
+
+With these nine pairs swapped into the full T1 run, tiny-aya's T1 score becomes LFS 0.963,
+OR 0.968, LSS about 0.965 (from 0.957). The setting is recorded in
+`configs/targets/aya_v1.json`.
