@@ -95,6 +95,44 @@ def mean_answer_activations(model, tok, prompts: list, answers: list, batch_size
     return total / count
 
 
+@torch.no_grad()
+def generation_means(model, tok, prompts: list, new_tokens: int = 48,
+                     batch_size: int = 8) -> torch.Tensor:
+    """Mean activation per layer while the model writes its own reply to each prompt.
+
+    Averages the state at the last prompt position (the one that predicts the first reply
+    token) and at every generated token, over greedy replies of `new_tokens` tokens.
+    Returns a (n_layers, hidden) float32 tensor.
+    """
+    from .generate import chat_text
+
+    layers = decoder_layers(model)
+    sums = [0.0] * len(layers)
+    counts = [0] * len(layers)
+    handles = []
+
+    def make_hook(idx):
+        def hook(_mod, _inp, out):
+            hidden = out[0] if isinstance(out, tuple) else out
+            last = hidden[:, -1].float()  # left padding: the last position is always real
+            sums[idx] = sums[idx] + last.sum(dim=0).cpu()
+            counts[idx] += last.shape[0]
+        return hook
+
+    for idx, layer in enumerate(layers):
+        handles.append(layer.register_forward_hook(make_hook(idx)))
+    try:
+        for i in range(0, len(prompts), batch_size):
+            texts = [chat_text(tok, p) for p in prompts[i:i + batch_size]]
+            enc = tok(texts, return_tensors="pt", padding=True, add_special_tokens=False)
+            model.generate(**enc.to(input_device(model)), do_sample=False,
+                           max_new_tokens=new_tokens, pad_token_id=tok.pad_token_id)
+    finally:
+        for h in handles:
+            h.remove()
+    return torch.stack([s / c for s, c in zip(sums, counts)])
+
+
 def diffmean(means: dict, src: str, tgt: str) -> dict:
     """Steering vectors that move activations from `src` toward `tgt`.
 
