@@ -11,7 +11,23 @@ if str(KIT) not in sys.path:
     sys.path.insert(0, str(KIT))
 
 from clas import languages as L  # noqa: E402
-from clas.io_utils import load_questions, read_json, read_lines, write_json  # noqa: E402
+from clas.io_utils import load_questions, read_json, read_lines  # noqa: E402
+from clas.io_utils import write_json as _kit_write_json  # noqa: E402
+
+
+def write_json(path: Path, obj) -> None:
+    """The kit's JSON format, written to a temporary file and then renamed into place.
+
+    A write that fails part-way (full disk, killed job) leaves the previous file intact
+    instead of an empty one.
+    """
+    path = Path(path)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        _kit_write_json(tmp, obj)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 

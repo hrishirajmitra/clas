@@ -77,3 +77,14 @@ def test_counted_mask_selects_which_tokens_are_summed(tiny_model):
     with torch.no_grad():
         hs = tiny_model(input_ids=ids, attention_mask=mask, output_hidden_states=True).hidden_states
     assert torch.allclose(sums[0], hs[1][counted].float().sum(dim=0), atol=1e-4)
+
+
+def test_write_json_keeps_the_old_file_when_a_write_fails(tmp_path):
+    from steer.kit import read_json, write_json
+
+    path = tmp_path / "cache.json"
+    write_json(path, {"a": 1})
+    with pytest.raises(TypeError):
+        write_json(path, {"a": object()})  # not serialisable: fails before the rename
+    assert read_json(path) == {"a": 1}
+    assert list(tmp_path.iterdir()) == [path]  # no temporary file left behind

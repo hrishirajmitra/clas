@@ -72,7 +72,12 @@ def main() -> int:
     cached, todo = {}, []
     for cfg in cfg_dirs:
         cache_path = cfg / "judge.json"
-        cached[cfg] = read_json(cache_path) if cache_path.exists() else {}
+        cached[cfg] = {}
+        if cache_path.exists():
+            try:
+                cached[cfg] = read_json(cache_path)
+            except ValueError:  # empty or cut short by an interrupted write
+                print(f"warning: unreadable cache {cache_path}, judging {cfg.name} again")
         for f in sorted(cfg.glob("*_to_*.json")):
             if f.stem in cached[cfg]:
                 continue
