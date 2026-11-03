@@ -90,6 +90,16 @@ def main() -> int:
                     response=r["output"][:args.max_response_chars])},
             ] for r in data["results"]]))
 
+    unsaved = set()
+
+    def save(cfg) -> None:
+        # A full disk must not end a long run: keep the ratings in memory and try again later.
+        try:
+            write_json(cfg / "judge.json", cached[cfg])
+            unsaved.discard(cfg)
+        except OSError as err:
+            print(f"warning: could not save {cfg.name}/judge.json ({err}); will retry", flush=True)
+
     if todo:
         total = sum(len(c) for _, _, c in todo)
         print(f"judging {total} answers in {len(todo)} files with {args.judge_model}")
@@ -98,9 +108,12 @@ def main() -> int:
         for cfg, stem, conversations in todo:
             replies = judge_texts(model, tok, conversations, args.max_new_tokens, args.batch_size)
             cached[cfg][stem] = [kit.parse_rating(r) for r in replies]
-            write_json(cfg / "judge.json", cached[cfg])  # save per file: a killed job keeps its work
+            unsaved.add(cfg)
+            save(cfg)  # save per file: a killed job keeps its work
             done += len(conversations)
             print(f"judged {done}/{total} ({cfg.name}/{stem})", flush=True)
+        for cfg in sorted(unsaved):
+            save(cfg)
 
     # LFS, then combine.
     lid, mapping = kit.load_lid(), L.flores_to_code()
@@ -134,7 +147,9 @@ def main() -> int:
         print(f"{name:32s} {lfs:6.3f} {orl:6.3f} {kit.harmonic(lfs, orl):6.3f} "
               f"{len(sub):5d} {sum(r['unparsed'] for r in sub):8d}")
     print(f"wrote {out}")
-    return 0
+    if unsaved:
+        print(f"error: ratings for {len(unsaved)} configuration(s) were never saved")
+    return 1 if unsaved else 0
 
 
 if __name__ == "__main__":
