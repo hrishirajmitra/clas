@@ -1,0 +1,16 @@
+# Llama, round nine: push away from the neighbouring language on the two targets where the
+# full T1 run and the held-out T2 check show answers landing next door.
+# Japanese: 30 of 46 misses on full T1 are labelled Chinese. Full-length answers, 30 questions.
+common --model llama --track t1 -k 30 --max-new-tokens 1024 --pairs en:ja hi:ja ar:ja ko:ja --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag ja-k30
+
+--layers 20 --strengths 0.75
+--layers 20 --strengths 0.75 --away zh=0.25
+--layers 20 --strengths 0.75 --away zh=0.5
+--layers 20 --strengths 0.75 --away zh=1
+
+# Ukrainian: a few answers per pair come out Russian.
+common --model llama --track t2 -k 30 --max-new-tokens 256 --pairs zh:uk ru:uk en:uk --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag uk-k30
+
+--layers 20 --strengths 0.75
+--layers 20 --strengths 0.75 --away ru=0.5
+--layers 20 --strengths 0.75 --away ru=1
