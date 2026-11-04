@@ -596,11 +596,12 @@ Maltese (English to Maltese, LFS / OR): the best reply-mean row is 0.23 / 0.41 a
 foreign words mixed in.
 
 Observations:
-- Reply means are worse than FLORES means at every matched setting, by 3 to 7 points of LSS.
+- Reply means are worse than FLORES means at both matched settings (0.808 against 0.857, 0.774
+  against 0.842), and no reply-mean row reaches the table.
 - They do not help Maltese, the case they were built for. The model's instructed Maltese replies
   are themselves poor Maltese, so their mean points at a mix of languages.
-- Norwegian and Persian also lose language accuracy (0.53 to 0.85 and 0.30 to 0.65 against
-  0.93 and 0.78).
+- Norwegian and Persian also lose language accuracy at most settings (Norwegian 0.53 to 0.85
+  in five of the six working rows, Persian 0.30 to 0.65 in all six, against 0.93 and 0.78).
 - Single cells improve (Czech 1.00 / 0.99 at layer 20, s=1; Thai relevance 0.89 against 0.81),
   not enough to change the table.
 - Three rounds (answer-context means, the Maltese sweep, reply means) now agree: the estimate of
