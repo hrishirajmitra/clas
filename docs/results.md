@@ -568,3 +568,63 @@ the confidence bar and none is Ukrainian. Relevance is unchanged.
 With these nine pairs swapped into the full T1 run, tiny-aya's T1 score becomes LFS 0.963,
 OR 0.968, LSS about 0.965 (from 0.957). The setting is recorded in
 `configs/targets/aya_v1.json`.
+
+## Llama, round eight: vectors from the model's own replies
+
+Plan: `configs/plans/llama_t2_dev_round8.txt`. Target mean: the model's state while it writes
+replies to questions that carry a "Respond in X." instruction (`scripts/cache_instruction.py`,
+60 replies per language, 48 tokens each, questions 0 to 29). Source mean: its state on plain
+questions in the source language. The instruction is used only offline to build the vector;
+generation prompts are unchanged. Same ten T2 pairs, held-out questions 30 to 69, 400 answers
+per setting.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| per-target table v2, FLORES means (reference) | 0.893 | 0.853 | **0.872** |
+| layers 16, 18, 20, s=0.35, 16 passes, FLORES means (reference) | 0.875 | 0.840 | 0.857 |
+| gate, layers 16, 18, 20, s=1, reply means | 0.853 | 0.821 | 0.837 |
+| gate, layer 20, s=1, reply means | 0.818 | 0.840 | 0.829 |
+| layers 16, 18, 20, s=0.35, 16 passes, reply means | 0.812 | 0.804 | 0.808 |
+| layers 16, 18, 20, s=0.35, reply means | 0.850 | 0.728 | 0.784 |
+| layer 20, s=1, reply means | 0.843 | 0.721 | 0.777 |
+| layer 20, s=0.75, reply means | 0.760 | 0.787 | 0.774 |
+| layers 16, 18, 20, s=0.25, reply means | 0.443 | 0.859 | 0.584 |
+| layer 20, s=0.5, reply means | 0.068 | 0.903 | 0.126 |
+
+Maltese (English to Maltese, LFS / OR): the best reply-mean row is 0.23 / 0.41 against
+0.33 / 0.71 for the reference. Sample answers come out in Italian, Indonesian or English with
+foreign words mixed in.
+
+Observations:
+- Reply means are worse than FLORES means at every matched setting, by 3 to 7 points of LSS.
+- They do not help Maltese, the case they were built for. The model's instructed Maltese replies
+  are themselves poor Maltese, so their mean points at a mix of languages.
+- Norwegian and Persian also lose language accuracy (0.53 to 0.85 and 0.30 to 0.65 against
+  0.93 and 0.78).
+- Single cells improve (Czech 1.00 / 0.99 at layer 20, s=1; Thai relevance 0.89 against 0.81),
+  not enough to change the table.
+- Three rounds (answer-context means, the Maltese sweep, reply means) now agree: the estimate of
+  the Maltese mean is not what limits Maltese. The FLORES vectors stay.
+
+## Llama, full T1 track: language identification
+
+All 90 pairs, 70 questions, up to 1024 new tokens, layer 20 at s=0.75 on every pass. Language
+check only (`scripts/lid_report.py`); the judge is still running.
+
+| target | hits of 630 | main misses |
+|---|---:|---|
+| en | 630 | none |
+| ko | 626 | 3 labelled Karachay-Balkar |
+| ru | 625 | 5 low-confidence Cyrillic |
+| de | 621 | 6 labelled Karachay-Balkar |
+| fr | 619 | scattered Romance labels |
+| ar | 614 | 5 low-confidence Chinese, other Arabic-script labels |
+| es | 614 | 7 labelled Karachay-Balkar |
+| hi | 606 | 9 low-confidence Hindi, other Devanagari labels |
+| zh | 589 | 40 low-confidence Chinese |
+| ja | 584 | 30 Chinese (21 of them low-confidence), 9 low-confidence Japanese |
+
+LFS is 6128 / 6300 = 0.973. Unlike tiny-aya there is no slide from Russian into Ukrainian. The
+two weak targets are the same as for tiny-aya: Chinese under the confidence bar and Japanese
+read as Chinese. Round nine (`configs/plans/llama_dev_round9.txt`) tests a push away from the
+Chinese mean for Japanese.
