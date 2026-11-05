@@ -1,0 +1,5 @@
+# Llama, all nine Japanese-target T1 pairs, all 70 questions, full-length answers, with the
+# push away from Chinese that helped on the 30-question check.
+common --model llama --track t1 --pairs ar:ja de:ja en:ja es:ja fr:ja hi:ja ko:ja ru:ja zh:ja --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/full --tag nobos
+
+--layers 20 --strengths 0.75 --away zh=0.5

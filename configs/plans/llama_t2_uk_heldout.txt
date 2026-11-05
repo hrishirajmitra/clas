@@ -1,0 +1,7 @@
+# Llama, Ukrainian targets, validation questions 30 to 69 (not used to choose settings).
+# Does the push away from Russian beat the gate setting the per-target table uses for Ukrainian?
+common --model llama --track t2 --first-question 30 -k 40 --max-new-tokens 128 --pairs zh:uk en:uk ru:uk --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag uk-held
+
+--method gate --layers 20 --strengths 1
+--layers 20 --strengths 0.75
+--layers 20 --strengths 0.75 --away ru=0.5

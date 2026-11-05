@@ -1,0 +1,7 @@
+# tiny-aya, Japanese targets (LFS 0.892 on the full T1 run), full-length answers, 30 questions
+# per pair. Does the push away from Chinese that helps Llama help here too?
+common --model tiny-aya --track t1 -k 30 --max-new-tokens 1024 --pairs en:ja hi:ja ar:ja ko:ja --acts $CLAS_OUT/acts/tiny-aya-global.pt --tag ja-k30
+
+--layers 12 --strengths 2
+--layers 12 --strengths 2 --away zh=0.5
+--layers 12 --strengths 2 --away zh=1
