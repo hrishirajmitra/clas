@@ -698,3 +698,21 @@ transliterated words such as "Qanat al-Suweis" from an Arabic question) cause 22
 misses. Formatting does not matter. The remaining Japanese misses on Llama are mostly answers
 read as Chinese, which round nine addresses. Round ten (`configs/plans/zh_latin_round10.txt`)
 tests whether a push away from the English mean removes the Latin-script words.
+
+## Llama, Ukrainian targets on held-out questions
+
+Plan: `configs/plans/llama_t2_uk_heldout.txt`. Three sources (en, zh, ru), questions 30 to 69,
+up to 128 new tokens, 120 answers per setting.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| layer 20, s=0.75 | 1.000 | 0.871 | **0.931** |
+| same, away from Russian w=0.5 | 0.992 | 0.854 | 0.918 |
+| gate, layer 20, s=1 (table v2) | 0.892 | 0.888 | 0.890 |
+
+- The round-nine gain from pushing away from Russian does not repeat: on these questions no
+  answer drifts to Russian, with or without the push. It is not adopted.
+- The gate setting that table v2 uses for Ukrainian was chosen on one source (Chinese) and
+  fails from English (LFS 0.75). `configs/targets/llama_v3.json` returns Ukrainian to the
+  default. Per-target choices made on a single source language are suspect; the full T2 run
+  gives ten sources per target to check the others.
