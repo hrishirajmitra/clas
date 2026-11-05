@@ -17,4 +17,10 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:?submit from the repo root}"
 source scripts/slurm/env.sh
 model_dir="$1"; track="$2"; shift 2
-python scripts/judge.py "${GEN_ROOT:-$CLAS_OUT/generations}/$model_dir/$track" "$@"
+# As an array job (--array=0-3) each task rates its share of the files; finish with one
+# ordinary run, which merges the shares and prints the scores.
+shard=()
+if [ -n "${SLURM_ARRAY_TASK_ID:-}" ]; then
+  shard=(--shard "$SLURM_ARRAY_TASK_ID/${SHARDS:-$SLURM_ARRAY_TASK_COUNT}")
+fi
+python scripts/judge.py "${GEN_ROOT:-$CLAS_OUT/generations}/$model_dir/$track" "${shard[@]}" "$@"

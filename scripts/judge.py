@@ -8,6 +8,10 @@ transformers in fp16 instead of vLLM in bf16 (the cluster's GPUs support neither
 pinned vLLM build). Treat the numbers as a local stand-in for the official scorer.
 Judge ratings are cached per configuration in judge.json after every file, so reruns only
 score new files and an interrupted job loses at most one file.
+
+With --shard I/N the job rates only every N-th generation file (offset I), keeps its ratings in
+judge.IofN.json and prints no scores, so N jobs can share one directory. A final run without
+--shard merges the shard files into judge.json, rates anything still missing and scores.
 """
 
 import argparse
@@ -62,24 +66,36 @@ def main() -> int:
     p.add_argument("--max-response-chars", type=int, default=6000,
                    help="truncate very long answers before judging to bound memory")
     p.add_argument("--min-confidence", type=float, default=0.9)
+    p.add_argument("--shard", default=None, metavar="I/N",
+                   help="rate only every N-th file, offset I; no scoring")
     args = p.parse_args()
+    shard = tuple(map(int, args.shard.split("/"))) if args.shard else None
+    cache_name = "judge.json" if shard is None else f"judge.{shard[0]}of{shard[1]}.json"
 
     kit = load_scorer()
     cfg_dirs = sorted(d for d in args.track_dir.iterdir() if d.is_dir()
                       and (args.configs is None or d.name in args.configs))
 
     # Collect what still needs a rating, one entry per generation file.
-    cached, todo = {}, []
+    # `cached` is everything known for a configuration; `own` is what this run's file holds.
+    cached, own, todo = {}, {}, []
     for cfg in cfg_dirs:
-        cache_path = cfg / "judge.json"
-        cached[cfg] = {}
-        if cache_path.exists():
+        cached[cfg], own[cfg] = {}, {}
+        for cache_path in [cfg / "judge.json"] + sorted(cfg.glob("judge.*of*.json")):
+            if not cache_path.exists():
+                continue
             try:
-                cached[cfg] = read_json(cache_path)
+                ratings = read_json(cache_path)
             except ValueError:  # empty or cut short by an interrupted write
-                print(f"warning: unreadable cache {cache_path}, judging {cfg.name} again")
-        for f in sorted(cfg.glob("*_to_*.json")):
-            if f.stem in cached[cfg]:
+                print(f"warning: unreadable cache {cache_path}, ignoring it")
+                continue
+            cached[cfg].update(ratings)
+            if cache_path.name == cache_name:
+                own[cfg] = ratings
+        if shard is None:
+            own[cfg] = cached[cfg]  # the unsharded file holds everything, shard files included
+        for n, f in enumerate(sorted(cfg.glob("*_to_*.json"))):
+            if f.stem in cached[cfg] or (shard and n % shard[1] != shard[0]):
                 continue
             data = read_json(f)
             src, tgt = L.get(data["source_language"]).name, L.get(data["target_language"]).name
@@ -95,10 +111,11 @@ def main() -> int:
     def save(cfg) -> None:
         # A full disk must not end a long run: keep the ratings in memory and try again later.
         try:
-            write_json(cfg / "judge.json", cached[cfg])
+            write_json(cfg / cache_name, own[cfg])
             unsaved.discard(cfg)
         except OSError as err:
-            print(f"warning: could not save {cfg.name}/judge.json ({err}); will retry", flush=True)
+            print(f"warning: could not save {cfg.name}/{cache_name} ({err}); will retry",
+                  flush=True)
 
     if todo:
         total = sum(len(c) for _, _, c in todo)
@@ -107,13 +124,26 @@ def main() -> int:
         done = 0
         for cfg, stem, conversations in todo:
             replies = judge_texts(model, tok, conversations, args.max_new_tokens, args.batch_size)
-            cached[cfg][stem] = [kit.parse_rating(r) for r in replies]
+            cached[cfg][stem] = own[cfg][stem] = [kit.parse_rating(r) for r in replies]
             unsaved.add(cfg)
             save(cfg)  # save per file: a killed job keeps its work
             done += len(conversations)
             print(f"judged {done}/{total} ({cfg.name}/{stem})", flush=True)
         for cfg in sorted(unsaved):
             save(cfg)
+    if shard is None:
+        # Fold finished shard files into judge.json so later runs read one file.
+        for cfg in cfg_dirs:
+            parts = sorted(cfg.glob("judge.*of*.json"))
+            if parts:
+                unsaved.add(cfg)
+                save(cfg)
+                if cfg not in unsaved:
+                    for part in parts:
+                        part.unlink()
+    else:
+        print(f"shard {args.shard} done" + (", some ratings unsaved" if unsaved else ""))
+        return 1 if unsaved else 0
 
     # LFS, then combine.
     lid, mapping = kit.load_lid(), L.flores_to_code()
