@@ -678,3 +678,23 @@ Observations:
   so both go to a larger check before entering a table: Japanese on all nine pairs and 70
   questions (`configs/plans/llama_t1_ja_full.txt`), Ukrainian on held-out questions against the
   table's current gate setting (`configs/plans/llama_t2_uk_heldout.txt`).
+
+## Why Chinese and Japanese answers miss the language check
+
+`scripts/lid_report.py --show` on the full T1 runs: most missed Chinese and Japanese answers
+are ordinary Mandarin or Japanese that fastText labels Cantonese (`yue_Hant`) or splits between
+labels, so its confidence is under 0.9; the kit then falls back to a script test that needs 90%
+of letters to be CJK. Re-scoring each missed answer after one change (CPU probe, not a method):
+
+| missed answers | total | pass without Latin-script words | pass without markdown symbols | pass on first 300 characters |
+|---|---:|---:|---:|---:|
+| Llama, Chinese | 41 | 34 | 2 | 8 |
+| Llama, Japanese | 46 | 29 | 0 | 6 |
+| tiny-aya, Chinese | 110 | 98 | 6 | 28 |
+| tiny-aya, Japanese | 68 | 62 | 1 | 7 |
+
+Latin-script words inside the answer (product names, technical terms, untranslated or
+transliterated words such as "Qanat al-Suweis" from an Arabic question) cause 223 of 265
+misses. Formatting does not matter. The remaining Japanese misses on Llama are mostly answers
+read as Chinese, which round nine addresses. Round ten (`configs/plans/zh_latin_round10.txt`)
+tests whether a push away from the English mean removes the Latin-script words.

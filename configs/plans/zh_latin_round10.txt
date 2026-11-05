@@ -12,3 +12,14 @@ common --model tiny-aya --track t1 -k 30 --max-new-tokens 1024 --pairs en:zh hi:
 --layers 12 --strengths 2
 --layers 12 --strengths 2 --away en=0.5
 --layers 12 --strengths 2 --away en=1
+
+# Japanese has the same cause for most of its misses; combine with the push away from Chinese.
+common --model llama --track t1 -k 30 --max-new-tokens 1024 --pairs en:ja hi:ja ar:ja ko:ja --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag ja-k30
+
+--layers 20 --strengths 0.75 --away en=0.5
+--layers 20 --strengths 0.75 --away zh=0.5 en=0.5
+
+common --model tiny-aya --track t1 -k 30 --max-new-tokens 1024 --pairs en:ja hi:ja ar:ja ko:ja --acts $CLAS_OUT/acts/tiny-aya-global.pt --tag ja-k30
+
+--layers 12 --strengths 2 --away en=1
+--layers 12 --strengths 2 --away zh=0.5 en=0.5
