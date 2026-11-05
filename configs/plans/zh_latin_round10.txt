@@ -1,0 +1,14 @@
+# Round ten: Chinese answers that fall under the identifier's confidence bar (40 of 41 Llama
+# misses and 97 tiny-aya misses on full T1). If Latin-script terms inside the answer are the
+# cause, a push away from the English mean should remove them. Full-length answers, 30 questions.
+common --model llama --track t1 -k 30 --max-new-tokens 1024 --pairs en:zh hi:zh ar:zh ko:zh --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --tag zh-k30
+
+--layers 20 --strengths 0.75
+--layers 20 --strengths 0.75 --away en=0.25
+--layers 20 --strengths 0.75 --away en=0.5
+
+common --model tiny-aya --track t1 -k 30 --max-new-tokens 1024 --pairs en:zh hi:zh ar:zh ko:zh --acts $CLAS_OUT/acts/tiny-aya-global.pt --tag zh-k30
+
+--layers 12 --strengths 2
+--layers 12 --strengths 2 --away en=0.5
+--layers 12 --strengths 2 --away en=1

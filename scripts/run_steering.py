@@ -68,6 +68,9 @@ def main() -> int:
                    help="diffmean: also push away from these languages' means")
     p.add_argument("--target-table", type=Path, default=None,
                    help="JSON file with per-target settings; replaces the method options")
+    p.add_argument("--instructed", action="store_true",
+                   help="reference only, not a permitted method: no steering, and the kit's "
+                        "target-language instruction is added to every prompt")
     p.add_argument("--per-layer", action="store_true",
                    help="treat each layer in --layers as a separate configuration")
     p.add_argument("-k", "--num-questions", type=int, default=None)
@@ -88,7 +91,10 @@ def main() -> int:
         i, n = map(int, args.shard.split("/"))
         mine = set(sorted({s for s, _ in pairs})[i::n])
         pairs = [pr for pr in pairs if pr[0] in mine]
-    if (args.layers is None) == (args.target_table is None):
+    if args.instructed:
+        if args.layers or args.target_table:
+            p.error("--instructed does not steer; drop --layers and --target-table")
+    elif (args.layers is None) == (args.target_table is None):
         p.error("give exactly one of --layers and --target-table")
     sources = sorted({s for s, _ in pairs})
     first = args.first_question
@@ -102,7 +108,9 @@ def main() -> int:
     tag = f"_{args.tag}" if args.tag else ""
 
     # A configuration is (name, function from target language to a settings dict or None).
-    if args.target_table:
+    if args.instructed:
+        configs = [(f"instructed{tag}", lambda tgt: None)]
+    elif args.target_table:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {},
@@ -164,13 +172,17 @@ def main() -> int:
             schedule = {} if cfg is None else {
                 "edits": edits_for(src, tgt, cfg), "prompt": cfg["prompt_mode"],
                 "steps": cfg["steps"], "fade": cfg["fade"], "floor": cfg["floor"]}
-            outputs = generate(model, tok, questions[src], max_new_tokens=args.max_new_tokens,
+            prompts = questions[src]
+            if args.instructed:
+                prompts = [f"{q}\n{L.get(tgt).instruction}" for q in prompts]
+            outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
                                batch_size=args.batch_size, **schedule)
             write_json(path, {
                 "source_language": src, "target_language": tgt, "model": model_id,
                 "method": name, "track": args.track,
-                "results": [{"question_idx": j, "input": q, "output": o, "original_prompt": q}
-                            for j, (q, o) in enumerate(zip(questions[src], outputs), first)],
+                "results": [{"question_idx": j, "input": sent, "output": o, "original_prompt": q}
+                            for j, (q, sent, o) in enumerate(
+                                zip(questions[src], prompts, outputs), first)],
             })
             print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations", flush=True)
     return 0

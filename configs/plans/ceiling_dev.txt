@@ -1,0 +1,12 @@
+# Reference only, not a permitted method: no steering, the kit's "Respond in X." instruction
+# added to each prompt. Shows what each model can do per target when simply asked, on the same
+# pairs and questions as the steering dev sets, so steering can be read against a ceiling.
+common --track t2 --first-question 30 -k 40 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --instructed --tag held
+
+--model llama
+--model tiny-aya
+
+common --track t1 -k 30 --max-new-tokens 128 --pairs ar:de fr:ja en:ru hi:es zh:fr ko:en --instructed --tag k30
+
+--model llama
+--model tiny-aya

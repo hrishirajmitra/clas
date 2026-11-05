@@ -19,11 +19,14 @@ def main() -> int:
     p.add_argument("config_dir", type=Path)
     p.add_argument("--targets", nargs="+", default=None)
     p.add_argument("--min-confidence", type=float, default=0.9)
+    p.add_argument("--show", type=int, default=0,
+                   help="also print this many missed answers per target, with the top labels")
     args = p.parse_args()
 
     kit_eval = load_scorer()
     lid, mapping = kit_eval.load_lid(), L.flores_to_code()
     hits, totals, misses = Counter(), Counter(), defaultdict(Counter)
+    shown = defaultdict(list)
     for f in sorted(args.config_dir.glob("*_to_*.json")):
         data = read_json(f)
         tgt = data["target_language"]
@@ -42,9 +45,19 @@ def main() -> int:
             label = labels[0].replace("__label__", "")
             label = mapping.get(label, label)
             misses[tgt][label + ("?" if probs[0] < args.min_confidence else "")] += 1
+            if len(shown[tgt]) < args.show:
+                top, top_p = lid.predict(text, k=3)
+                ranked = " ".join(f"{l.replace('__label__', '')}={q:.2f}" for l, q in zip(top, top_p))
+                latin = sum(c.isascii() and c.isalpha() for c in text)
+                letters = sum(c.isalpha() for c in text) or 1
+                shown[tgt].append(f"  [{f.stem} q{r['question_idx']}] {ranked}; "
+                                  f"{latin / letters:.0%} Latin letters; {len(text)} chars\n"
+                                  f"    {text[:160]} ... {text[-120:]}")
     for tgt in sorted(totals):
         detail = " ".join(f"{k}={v}" for k, v in misses[tgt].most_common(8))
         print(f"{tgt}: {hits[tgt]}/{totals[tgt]} hit; misses: {detail or 'none'}")
+        for line in shown[tgt]:
+            print(line)
     return 0
 
 
