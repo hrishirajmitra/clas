@@ -607,10 +607,29 @@ Observations:
 - Three rounds (answer-context means, the Maltese sweep, reply means) now agree: the estimate of
   the Maltese mean is not what limits Maltese. The FLORES vectors stay.
 
-## Llama, full T1 track: language identification
+## Llama, full T1 track
 
-All 90 pairs, 70 questions, up to 1024 new tokens, layer 20 at s=0.75 on every pass. Language
-check only (`scripts/lid_report.py`); the judge is still running.
+All 90 pairs, 70 questions, up to 1024 new tokens, layer 20 at s=0.75 on every pass. 6300
+answers, local judge, none unparsed, judge inputs cut to 4000 characters as for tiny-aya.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| layer 20, s=0.75 | 0.973 | 0.945 | **0.959** |
+
+The six-pair, 30-question dev figure for the same setting was 0.963, so the dev subset was a
+fair guide. tiny-aya's full T1 score is 0.957 (0.965 with the Russian fix).
+
+By target language (LFS / OR, nine sources each):
+
+| ar | de | en | es | fr | hi | ja | ko | ru | zh |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.975 / 0.873 | 0.986 / 0.967 | 1.000 / 0.993 | 0.975 / 0.968 | 0.983 / 0.971 | 0.962 / 0.913 | 0.927 / 0.912 | 0.994 / 0.902 | 0.992 / 0.970 | 0.935 / 0.979 |
+
+Relevance, not language, is the larger loss for Llama: Arabic, Korean, Hindi and Japanese
+targets sit near 0.9. The weakest pairs are English to Arabic (0.91 / 0.82), English to
+Japanese (0.83 / 0.91) and Hindi to Arabic (0.97 / 0.79).
+
+Language misses by target (`scripts/lid_report.py`):
 
 | target | hits of 630 | main misses |
 |---|---:|---|
@@ -629,3 +648,33 @@ LFS is 6128 / 6300 = 0.973. Unlike tiny-aya there is no slide from Russian into 
 two weak targets are the same as for tiny-aya: Chinese under the confidence bar and Japanese
 read as Chinese. Round nine (`configs/plans/llama_dev_round9.txt`) tests a push away from the
 Chinese mean for Japanese.
+
+## Llama, round nine: push away from the neighbouring language
+
+Plan: `configs/plans/llama_dev_round9.txt`. Layer 20 at s=0.75 plus w * (target mean -
+neighbour mean), questions 0 to 29.
+
+Japanese targets, away from Chinese (en, hi, ar, ko sources, up to 1024 new tokens, 120 answers):
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| reference | 0.867 | 0.900 | 0.883 |
+| away from Chinese, w=0.25 | 0.908 | 0.912 | 0.910 |
+| away from Chinese, w=0.5 | 0.925 | 0.908 | **0.917** |
+| away from Chinese, w=1 | 0.917 | 0.838 | 0.875 |
+
+Ukrainian targets, away from Russian (en, zh, ru sources, up to 256 new tokens, 90 answers):
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| reference | 0.967 | 0.939 | 0.953 |
+| away from Russian, w=0.5 | 1.000 | 0.983 | **0.992** |
+| away from Russian, w=1 | 1.000 | 0.967 | 0.983 |
+
+Observations:
+- The push helps both targets at w=0.5 without costing relevance; w=1 starts to cost relevance
+  for Japanese (Arabic to Japanese OR falls from 0.88 to 0.73).
+- The gains rest on few answers (seven more Japanese hits of 120, three more Ukrainian of 90),
+  so both go to a larger check before entering a table: Japanese on all nine pairs and 70
+  questions (`configs/plans/llama_t1_ja_full.txt`), Ukrainian on held-out questions against the
+  table's current gate setting (`configs/plans/llama_t2_uk_heldout.txt`).
