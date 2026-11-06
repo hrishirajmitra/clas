@@ -767,5 +767,5 @@ full-length answers, local judge on the first 4000 characters.
 | 0.989 | 0.977 | **0.983** | 19 |
 
 Weakest pairs: Maltese to German (OR 0.886), Hindi to German (LFS 0.943), Swahili to German
-(OR 0.936). Vectors for the nine T3-only source languages come from the same FLORES sentences
-as the others; no source needed special handling.
+(OR 0.936). The sources are the other 19 track languages, low-resource ones included; no
+source needed special handling.
