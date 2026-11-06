@@ -69,7 +69,10 @@ def _apply(output, edit, last_only: bool, weight: float = 1.0):
         new[:, -1] = edit(hidden[:, -1])
     else:
         new = edit(hidden)
-    if weight != 1.0:
+    if torch.is_tensor(weight):  # one weight per sequence in the batch
+        weight = weight.to(device=hidden.device, dtype=hidden.dtype)[:, None, None]
+        new = hidden + weight * (new - hidden)
+    elif weight != 1.0:
         new = hidden + weight * (new - hidden)
     return (new,) + output[1:] if isinstance(output, tuple) else new
 
@@ -87,9 +90,54 @@ def schedule_weight(step: int, steps: int = None, fade: int = 0, floor: float = 
     return floor
 
 
+class LoopRelease:
+    """Lift the edit from a sequence while its generated text is repeating itself.
+
+    Used as a logits processor that never changes the scores: it only reads the token ids.
+    When the last `window` generated tokens of a sequence equal the stretch `p` tokens earlier
+    for some `p` up to `max_period`, that sequence's edit is scaled by `scale` for the next
+    `hold` forward passes; the count restarts while the repetition lasts. `row_weights()`
+    gives the current per-sequence factors to `intervene`.
+    """
+
+    def __init__(self, scale: float = 0.0, hold: int = 64, window: int = 16,
+                 max_period: int = 48, pad_token_id: int = None):
+        self.scale, self.hold, self.window, self.max_period = scale, hold, window, max_period
+        self.pad_token_id = pad_token_id  # finished sequences are padded, which is not a loop
+        self.reset()
+
+    def reset(self) -> None:
+        self.prompt_len, self.remaining, self.fired = None, None, None
+
+    def __call__(self, input_ids: torch.Tensor, scores: torch.Tensor) -> torch.Tensor:
+        if self.prompt_len is None:
+            self.prompt_len = input_ids.shape[1]  # the first call comes before any new token
+            self.remaining = torch.zeros(input_ids.shape[0], dtype=torch.long)
+            self.fired = torch.zeros(input_ids.shape[0], dtype=torch.bool)
+        generated = input_ids[:, self.prompt_len:]
+        tail = generated[:, -self.window:]
+        looping = torch.zeros(input_ids.shape[0], dtype=torch.bool, device=input_ids.device)
+        for period in range(1, min(self.max_period, generated.shape[1] - self.window) + 1):
+            looping |= (tail == generated[:, -self.window - period:-period]).all(dim=1)
+        if self.pad_token_id is not None:
+            looping &= input_ids[:, -1] != self.pad_token_id
+        looping = looping.cpu()
+        self.remaining = torch.where(looping, torch.full_like(self.remaining, self.hold),
+                                     (self.remaining - 1).clamp(min=0))
+        self.fired |= looping
+        return scores
+
+    def row_weights(self):
+        """Per-sequence factor for the next forward pass, or None before generation starts."""
+        if self.remaining is None or not bool((self.remaining > 0).any()):
+            return None
+        ones = torch.ones(self.remaining.shape[0])
+        return torch.where(self.remaining > 0, self.scale * ones, ones)
+
+
 @contextmanager
 def intervene(model, edits: dict, prompt: str = "all", steps: int = None,
-              fade: int = 0, floor: float = 0.0):
+              fade: int = 0, floor: float = 0.0, row_weights=None):
     """Apply `edits[layer]` (a callable hidden -> hidden) to each listed layer's output.
 
     The schedule assumes one cached generation per context: the first forward pass carries
@@ -100,6 +148,8 @@ def intervene(model, edits: dict, prompt: str = "all", steps: int = None,
               first); None edits every pass.
       fade:   after `steps`, number of passes over which the edit shrinks linearly.
       floor:  fraction of the edit that remains once the fade is over (0 switches it off).
+      row_weights: optional callable giving one extra factor per sequence for the coming pass
+              (or None for no change), e.g. `LoopRelease.row_weights`.
     Hooks are always removed on exit, even if generation raises.
     """
     if prompt not in ("all", "last", "none"):
@@ -116,6 +166,9 @@ def intervene(model, edits: dict, prompt: str = "all", steps: int = None,
             weight = schedule_weight(step, steps, fade, floor)
             if weight == 0.0 or (step == 0 and prompt == "none"):
                 return out
+            rows = row_weights() if row_weights is not None and step > 0 else None
+            if rows is not None:
+                weight = weight * rows
             return _apply(out, edit, last_only=(step == 0 and prompt == "last"), weight=weight)
         return hook
 

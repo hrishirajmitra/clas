@@ -1,0 +1,10 @@
+# tiny-aya, round eleven: repetition loops on Japanese, Korean and Chinese targets (131 of the
+# 167 looping answers of the full T1 run). Six loop-prone pairs, all 70 questions, full-length
+# answers; the reference is the same pairs of the full run (layer 12, s=2, every pass).
+common --model tiny-aya --track t1 --max-new-tokens 1024 --pairs ru:ja es:ja ru:ko fr:ko ru:zh es:zh --acts $CLAS_OUT/acts/tiny-aya-global.pt --out $CLAS_OUT/loops --tag loop
+
+--instructed
+--layers 12 --strengths 2 --steps 48 --fade 48 --floor 0.5
+--method gate --layers 12 --strengths 1
+--layers 12 --strengths 2 --release 0 64
+--layers 12 --strengths 2 --release 0 1024

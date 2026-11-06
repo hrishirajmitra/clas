@@ -34,7 +34,7 @@ import torch
 from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.models import load, resolve
-from steer.hooks import Add, Clamp, gate
+from steer.hooks import Add, Clamp, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -64,6 +64,8 @@ def main() -> int:
                    help="after --steps, shrink the edit linearly over this many passes")
     p.add_argument("--floor", type=float, default=0.0,
                    help="fraction of the edit kept after --steps and --fade (default: none)")
+    p.add_argument("--release", nargs=2, type=float, default=None, metavar=("SCALE", "HOLD"),
+                   help="while an answer repeats itself, scale its edit by SCALE for HOLD passes")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean: also push away from these languages' means")
     p.add_argument("--target-table", type=Path, default=None,
@@ -113,7 +115,7 @@ def main() -> int:
     elif args.target_table:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
-                    "steps": None, "fade": 0, "floor": 0.0, "away": {},
+                    "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -121,13 +123,15 @@ def main() -> int:
     else:
         away = {k: float(v) for k, v in (item.split("=") for item in args.away)}
         base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
-                "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away}
+                "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
+                "release": args.release}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
             + ("" if not args.fade else f"_f{args.fade}") \
             + ("" if not args.floor else f"_m{args.floor:g}") \
-            + "".join(f"_a{k}{v:g}" for k, v in away.items()) + tag
+            + "".join(f"_a{k}{v:g}" for k, v in away.items()) \
+            + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
         configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
         for ls in layer_sets:
@@ -172,6 +176,8 @@ def main() -> int:
             schedule = {} if cfg is None else {
                 "edits": edits_for(src, tgt, cfg), "prompt": cfg["prompt_mode"],
                 "steps": cfg["steps"], "fade": cfg["fade"], "floor": cfg["floor"]}
+            if cfg is not None and cfg["release"]:
+                schedule["release"] = LoopRelease(cfg["release"][0], int(cfg["release"][1]))
             prompts = questions[src]
             if args.instructed:
                 prompts = [f"{q}\n{L.get(tgt).instruction}" for q in prompts]
@@ -184,7 +190,9 @@ def main() -> int:
                             for j, (q, sent, o) in enumerate(
                                 zip(questions[src], prompts, outputs), first)],
             })
-            print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations", flush=True)
+            note = f", {schedule['release'].released} released" if "release" in schedule else ""
+            print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations{note}",
+                  flush=True)
     return 0
 
 

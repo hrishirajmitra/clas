@@ -136,3 +136,45 @@ def test_gate_moves_states_up_to_the_target_and_no_further():
     assert torch.allclose(edit(below) @ off, below @ off, atol=1e-5)
     half = gate(src, tgt, strength=0.5)(src)
     assert torch.allclose(coord(half), full / 2, atol=1e-5)
+
+
+def test_loop_release_fires_on_a_repeating_tail_only():
+    from steer.hooks import LoopRelease
+
+    rel = LoopRelease(scale=0.0, hold=3, window=4, max_period=6, pad_token_id=0)
+    prompt = torch.tensor([[9, 9, 9, 9, 9, 9, 9, 9], [9, 9, 9, 9, 9, 9, 9, 9]])
+    rel(prompt, None)  # a repetitive prompt must not count
+    assert rel.row_weights() is None
+    loop = torch.tensor([1, 2, 3, 1, 2, 3, 1, 2])      # period 3
+    plain = torch.tensor([1, 2, 3, 4, 5, 6, 7, 8])
+    rel(torch.cat([prompt, torch.stack([loop, plain])], dim=1), None)
+    assert rel.row_weights().tolist() == [0.0, 1.0]
+    assert rel.fired.tolist() == [True, False]
+    # Once both rows stop repeating, the hold runs out after three more passes.
+    ids = torch.cat([prompt, torch.stack([plain, plain])], dim=1)
+    for expected in ([0.0, 1.0], [0.0, 1.0], None):
+        rel(ids, None)
+        got = rel.row_weights()
+        assert (got.tolist() if got is not None else None) == expected
+
+
+def test_loop_release_ignores_padding_after_the_end():
+    from steer.hooks import LoopRelease
+
+    rel = LoopRelease(window=4, max_period=6, pad_token_id=0)
+    rel(torch.tensor([[5, 6]]), None)
+    rel(torch.tensor([[5, 6, 1, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0]]), None)
+    assert rel.row_weights() is None and not rel.fired.any()
+
+
+def test_row_weights_scale_the_edit_per_sequence(tiny_model):
+    from steer.hooks import Add, intervene
+
+    ids = torch.randint(0, 64, (2, 5))
+    base = _logits(tiny_model, ids)
+    weights = lambda: torch.tensor([0.0, 1.0])
+    with intervene(tiny_model, {1: Add(torch.randn(16), 5.0)}, row_weights=weights):
+        _logits(tiny_model, ids)            # the prompt pass is never scaled per sequence
+        second = _logits(tiny_model, ids)
+    assert torch.allclose(base[0], second[0], atol=1e-6)
+    assert not torch.allclose(base[1], second[1])
