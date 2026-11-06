@@ -716,3 +716,56 @@ up to 128 new tokens, 120 answers per setting.
   fails from English (LFS 0.75). `configs/targets/llama_v3.json` returns Ukrainian to the
   default. Per-target choices made on a single source language are suspect; the full T2 run
   gives ten sources per target to check the others.
+
+## Japanese targets: the push away from Chinese at full scale
+
+Llama, plan `configs/plans/llama_t1_ja_full.txt`: all nine T1 pairs into Japanese, 70 questions,
+full-length answers, against the same pairs of the full T1 run.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| layer 20, s=0.75 | 0.927 | 0.912 | 0.919 |
+| same, away from Chinese w=0.5 | 0.951 | 0.892 | 0.920 |
+
+| source | LFS plain | LFS away | OR plain | OR away |
+|---|---:|---:|---:|---:|
+| ar | 0.943 | 0.957 | 0.864 | 0.843 |
+| de | 0.971 | 0.957 | 0.914 | 0.886 |
+| en | 0.829 | 0.957 | 0.914 | 0.893 |
+| es | 0.886 | 0.943 | 0.907 | 0.864 |
+| fr | 0.929 | 0.914 | 0.914 | 0.929 |
+| hi | 0.929 | 0.971 | 0.857 | 0.871 |
+| ko | 0.943 | 0.943 | 0.964 | 0.957 |
+| ru | 0.943 | 0.943 | 0.900 | 0.871 |
+| zh | 0.971 | 0.971 | 0.971 | 0.914 |
+
+tiny-aya, plan `configs/plans/aya_t1_ja_drift.txt`: four sources (en, hi, ar, ko), 30 questions,
+full-length answers, layer 12, s=2.
+
+| setting | LFS | OR | LSS |
+|---|---:|---:|---:|
+| no push | 0.858 | 0.912 | **0.885** |
+| away from Chinese w=0.5 | 0.775 | 0.838 | 0.805 |
+| away from Chinese w=1 | 0.467 | 0.725 | 0.568 |
+
+- Llama: the push buys language hits (fifteen more of 630, nine of them from English) and
+  loses the same amount of relevance, so the score does not move. Not adopted as it stands.
+  The round-nine gain on four sources and 30 questions (0.917 against 0.883) was a
+  small-sample effect, the second per-target pick that a wider check has undone.
+- tiny-aya: the push is harmful at both weights. Its Japanese and Chinese means are close, so
+  the difference between them is mostly noise at this layer.
+- English to Japanese is the one Llama pair with a clear gain (LFS 0.83 to 0.96 for 0.02 of
+  relevance), which suggests a per-pair rather than per-target use; that needs its own check.
+
+## tiny-aya, full T3 track: German targets
+
+Table `configs/targets/aya_v1.json` (layer 12, s=2 for German), 19 sources, 70 questions each,
+full-length answers, local judge on the first 4000 characters.
+
+| LFS | OR | LSS | pairs |
+|---:|---:|---:|---:|
+| 0.989 | 0.977 | **0.983** | 19 |
+
+Weakest pairs: Maltese to German (OR 0.886), Hindi to German (LFS 0.943), Swahili to German
+(OR 0.936). Vectors for the nine T3-only source languages come from the same FLORES sentences
+as the others; no source needed special handling.
