@@ -769,3 +769,45 @@ full-length answers, local judge on the first 4000 characters.
 Weakest pairs: Maltese to German (OR 0.886), Hindi to German (LFS 0.943), Swahili to German
 (OR 0.936). The sources are the other 19 track languages, low-resource ones included; no
 source needed special handling.
+
+## Where the relevance goes: answers that end in a loop
+
+`scripts/loop_report.py` on the full T1 runs. An answer counts as looping when its tail repeats
+a unit of up to 120 characters at least four times over at least 100 characters.
+
+Llama (layer 20, s=0.75), 6300 answers, 322 loop:
+
+| target | loops | looping, rated 0 / 1 / 2 | other, rated 0 / 1 / 2 | median onset (characters) |
+|---|---:|---|---|---:|
+| ar | 58 | 29 / 18 / 11 | 18 / 48 / 506 | 224 |
+| de | 17 | 13 / 2 / 2 | 4 / 6 / 603 | 36 |
+| en | 0 | 0 / 0 / 0 | 2 / 5 / 623 | |
+| es | 18 | 13 / 3 / 2 | 3 / 5 / 604 | 1 |
+| fr | 10 | 8 / 1 / 1 | 8 / 3 / 609 | 5 |
+| hi | 46 | 23 / 9 / 14 | 14 / 26 / 544 | 261 |
+| ja | 87 | 19 / 34 / 34 | 6 / 27 / 510 | 331 |
+| ko | 69 | 17 / 27 / 25 | 13 / 37 / 511 | 278 |
+| ru | 11 | 9 / 1 / 1 | 5 / 9 / 605 | 48 |
+| zh | 6 | 3 / 1 / 2 | 6 / 7 / 611 | 110 |
+
+tiny-aya (layer 12, s=2), 6300 answers, 167 loop; 131 of them are for Japanese (57), Korean (49)
+and Chinese (25) targets.
+
+| run | answers | loops | relevance lost to looping answers | lost to the others |
+|---|---:|---:|---:|---:|
+| Llama, T1 | 6300 | 322 | 0.029 | 0.026 |
+| tiny-aya, T1 | 6300 | 167 | 0.013 | 0.020 |
+| tiny-aya, T3 German | 1330 | 4 | 0.002 | 0.020 |
+
+- On Llama 5% of the answers loop, and they carry 134 of the 213 zero ratings and more than
+  half of all lost relevance. Removing every loop would lift OR from 0.945 to about 0.97.
+- Loops for Arabic, Hindi, Japanese and Korean targets start a few hundred characters into an
+  otherwise sound answer; for German, Spanish, French and Russian the few that occur start at
+  the first words.
+- The other frequent fault in low-rated answers is a wrong word for the key term of the
+  question (Arabic "crying" for "blink"), which a loop fix will not touch.
+- Round eleven (`configs/plans/llama_loops_round11.txt`, `configs/plans/aya_loops_round11.txt`)
+  tests three remedies on loop-prone pairs: weaker steering once the answer is under way, the
+  closed-loop gate, and a release that lifts the steering from an answer while its last 16
+  tokens repeat an earlier stretch (`--release`). An unsteered run with the language
+  instruction shows how often the model loops on its own.
