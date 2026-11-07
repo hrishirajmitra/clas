@@ -34,3 +34,15 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 - Two test submissions and one final submission per track; the final one sets the ranking.
 - Submission is code plus requirements, run by the organisers on their own GPUs.
 - The prompting baseline is for reference and is not ranked.
+- The task page lists example interventions (neurons, attention heads, activation vectors,
+  subspaces, sparse autoencoders, probes) as not exhaustive: other methods are acceptable if
+  they directly intervene in the model's internal computations.
+- Generation is deterministic (`do_sample=False`, up to 1024 new tokens). Nothing is said about
+  other decoding settings, about generating an answer again with a different intervention, or
+  about checking one's own output at inference time.
+
+## Open questions for the organisers
+- Is it acceptable to detect a degenerate answer (a repetition loop) and generate it again
+  with a different internal intervention? The prompt and the decoding settings stay unchanged.
+- The bonus refusal track uses the ten T1 source languages with 100 questions each; its
+  protocol and the submission format are still to be published.

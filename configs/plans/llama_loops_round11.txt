@@ -14,3 +14,7 @@ common --model llama --track t1 --max-new-tokens 1024 --pairs en:ar es:ar fr:hi 
 # Lift the steering from an answer while it repeats itself, for 64 passes or for good.
 --layers 20 --strengths 0.75 --release 0 64
 --layers 20 --strengths 0.75 --release 0 1024
+# Leave the question's own positions unsteered: several low-rated answers get the key word of
+# the question wrong ("blink" becomes "cry" or "sleep") or only repeat a translated question.
+--layers 20 --strengths 0.75 --prompt-mode none
+--layers 20 --strengths 0.75 --prompt-mode none --steps 48 --fade 48 --floor 0.5
