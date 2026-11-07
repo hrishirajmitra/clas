@@ -770,18 +770,21 @@ Weakest pairs: Maltese to German (OR 0.886), Hindi to German (LFS 0.943), Swahil
 (OR 0.936). The sources are the other 19 track languages, low-resource ones included; no
 source needed special handling.
 
-## Full T3 track: tiny-aya Russian targets, Llama German targets
+## Full T3 track: German and Russian targets
 
 19 sources, 70 questions each, full-length answers, local judge on the first 4000 characters.
 
 | model | target | setting | LFS | OR | LSS | looping answers |
 |---|---|---|---:|---:|---:|---:|
+| tiny-aya | German | table `aya_v1` | 0.989 | 0.977 | **0.983** | 4 of 1330 |
 | tiny-aya | Russian | table `aya_v1` | 0.987 | 0.983 | **0.985** | 10 of 1330 |
 | Llama | German | layer 20, s=0.75 | 0.982 | 0.959 | **0.971** | 35 of 1330 |
+| Llama | Russian | layer 20, s=0.75 | 0.993 | 0.971 | **0.982** | 16 of 1330 |
 
 Weakest pairs: Persian to Russian on tiny-aya (LFS 0.914); Thai to German (LFS 0.943, OR 0.907)
-and Russian to German (LFS 0.943, OR 0.929) on Llama. On Llama the looping answers cost 0.024
-of relevance, more than all other faults together (0.017).
+and Russian to German (LFS 0.943, OR 0.929) on Llama. On Llama's German targets the looping
+answers cost 0.024 of relevance, more than all other faults together (0.017); on its Russian
+targets 0.010 against 0.019. Japanese targets are running.
 
 ## Where the relevance goes: answers that end in a loop
 
@@ -862,3 +865,37 @@ Llama, per pair (LFS / OR):
 - Swahili relevance is low either way (0.76 asked, 0.73 steered): that is the model's limit.
 - tiny-aya follows the instruction almost always; its steered scores on these pairs are only
   available for other questions (0.990 on the first ten), so no direct comparison yet.
+
+## tiny-aya, full T2 track
+
+Layer 12, s=2 for every target, 100 pairs, 70 questions each, full-length answers, local judge
+on the first 4000 characters (21 of 7000 judge replies could not be parsed, 18 of them for
+Maltese answers).
+
+| LFS | OR | LSS | pairs |
+|---:|---:|---:|---:|
+| 0.964 | 0.934 | **0.949** | 100 |
+
+| target | LFS | OR | looping answers (of 700) | what the missed answers are labelled |
+|---|---:|---:|---:|---|
+| cs | 0.949 | 0.990 | 3 | Slovak 26, English 6 |
+| el | 0.991 | 0.957 | 21 | |
+| fa | 0.879 | 0.967 | 7 | Persian or Dari under the confidence bar 80 |
+| mt | 0.963 | 0.791 | 109 | Maltese under the bar 10 |
+| no | 0.946 | 0.988 | 3 | Danish 16, English 9, Norwegian under the bar 6 |
+| sw | 0.981 | 0.921 | 40 | |
+| th | 0.973 | 0.826 | 62 | Lao 7 |
+| tr | 0.983 | 0.944 | 16 | |
+| uk | 0.993 | 0.985 | 11 | |
+| vi | 0.987 | 0.972 | 6 | English 7 |
+
+- Relevance, not language, is the larger loss, and it sits in three targets: Maltese, Thai and
+  Swahili. 278 answers end in a loop (109 Maltese, 62 Thai, 40 Swahili) and cost 0.026 of
+  relevance; the other faults cost 0.040.
+- Weakest pairs: English to Maltese (OR 0.41), Chinese to Maltese (0.65), English to Thai
+  (0.64), Chinese to Thai (0.67). English and Chinese are the weakest sources overall
+  (OR 0.86 and 0.89).
+- Language misses are neighbours again: Czech answers labelled Slovak and Norwegian answers
+  labelled Danish, both mostly from Hindi questions (Hindi to Czech LFS 0.63, Hindi to
+  Norwegian 0.66), and Persian answers under the confidence bar. Round fourteen
+  (`configs/plans/aya_t2_neighbours_round14.txt`) pushes away from Slovak, Danish and Dari.
