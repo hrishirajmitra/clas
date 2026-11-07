@@ -10,3 +10,9 @@ common --model tiny-aya --track t1 --max-new-tokens 1024 --pairs ru:ja es:ja ru:
 --fallback floor=0.25 layers=20,strength=1,steps=none method=gate,strength=1,steps=none --tag fbB
 # weaker from the start, then other layers
 --fallback strength=1.5 layers=8,strength=1.5,steps=none layers=20,strength=1,steps=none --tag fbC
+
+# The schedule itself, without fallbacks: how low and how early can the steering go?
+--floor 0.25 --tag loop
+--floor 0 --tag loop
+--steps 24 --fade 24 --tag loop
+--steps 96 --fade 96 --tag loop
