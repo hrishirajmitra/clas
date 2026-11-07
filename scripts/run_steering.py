@@ -66,6 +66,8 @@ def main() -> int:
                    help="file from cache_activations.py, or the directory holding <model>.pt")
     p.add_argument("--src-acts", type=Path, default=None,
                    help="take the source language's mean from this file instead of --acts")
+    p.add_argument("--extra-acts", type=Path, nargs="+", default=[],
+                   help="more mean files to merge in, e.g. neighbour languages for --away")
     p.add_argument("--data-dir", type=Path, required=True)
     p.add_argument("--out", type=Path, default=Path("generations"))
     p.add_argument("--layers", type=int, nargs="+", default=None)
@@ -128,6 +130,8 @@ def main() -> int:
     model_id = resolve(args.model)
     acts = args.acts / f"{model_id.split('/')[-1]}.pt" if args.acts.is_dir() else args.acts
     means = torch.load(acts)
+    for extra in args.extra_acts:
+        means.update(torch.load(extra))
     src_means = torch.load(args.src_acts) if args.src_acts else means
     tag = f"_{args.tag}" if args.tag else ""
 

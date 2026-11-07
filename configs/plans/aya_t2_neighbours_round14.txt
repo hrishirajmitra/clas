@@ -1,0 +1,15 @@
+# tiny-aya, round fourteen: push away from the neighbouring language on T2 targets. In the full
+# T2 run 25 of 36 missed Czech answers are labelled Slovak, 16 of 38 missed Norwegian answers
+# Danish, and 80 of 85 missed Persian answers are Persian or Dari under the confidence bar.
+# The same push fixed Russian sliding into Ukrainian. Neighbour means come from FLORES+
+# (scripts/fetch_extra_flores.py, then cache_activations.py --langs sk da prs --tag neighbours).
+# Three sources per target, 35 questions, full-length answers. Run as an array.
+common --model tiny-aya --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --out $CLAS_OUT/neigh --layers 12 --strengths 2 --tag nb
+
+--pairs hi:cs en:cs zh:cs hi:no en:no ko:no hi:fa en:fa zh:fa
+--pairs hi:cs en:cs zh:cs --away sk=0.5
+--pairs hi:cs en:cs zh:cs --away sk=1
+--pairs hi:no en:no ko:no --away da=0.5
+--pairs hi:no en:no ko:no --away da=1
+--pairs hi:fa en:fa zh:fa --away prs=0.5
+--pairs hi:fa en:fa zh:fa --away prs=1
