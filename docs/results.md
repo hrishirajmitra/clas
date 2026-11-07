@@ -824,3 +824,41 @@ and Chinese (25) targets.
   closed-loop gate, and a release that lifts the steering from an answer while its last 16
   tokens repeat an earlier stretch (`--release`). An unsteered run with the language
   instruction shows how often the model loops on its own.
+
+## Reference: asking for the language directly, T2 pairs
+
+Plan: `configs/plans/ceiling_dev.txt`. No steering; the kit's "Respond in X." instruction is
+appended to each question. Not a permitted method, only a yardstick. Ten T2 pairs, held-out
+questions 30 to 69, up to 128 new tokens, 400 answers per model.
+
+| model | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| Llama | asked directly | 0.738 | 0.864 | 0.796 |
+| Llama | steering, table v2 (same pairs and questions) | 0.893 | 0.853 | **0.872** |
+| tiny-aya | asked directly | 0.968 | 0.961 | 0.964 |
+
+Llama, per pair (LFS / OR):
+
+| pair | asked directly | steering, table v2 |
+|---|---|---|
+| ar to sw | 0.80 / 0.76 | 0.98 / 0.73 |
+| de to cs | 0.90 / 0.93 | 1.00 / 0.96 |
+| en to mt | 1.00 / 0.70 | 0.33 / 0.71 |
+| es to el | 0.85 / 0.94 | 1.00 / 0.89 |
+| fr to th | 0.88 / 0.86 | 1.00 / 0.81 |
+| hi to fa | 0.23 / 0.90 | 0.78 / 0.84 |
+| ja to vi | 0.75 / 0.91 | 1.00 / 0.93 |
+| ko to tr | 0.48 / 0.88 | 1.00 / 0.88 |
+| ru to no | 0.53 / 0.91 | 0.93 / 0.90 |
+| zh to uk | 0.98 / 0.85 | 0.93 / 0.89 |
+
+- On Llama, steering beats asking on eight of ten pairs: the instruction is often ignored
+  (Persian, Turkish, Norwegian), and steering loses almost no relevance against it.
+- Maltese is the exception and the reverse of what round eight concluded: asked directly,
+  every answer passes the language check at the same relevance as the steered answers. The
+  ability is there; the steering vectors do not reach it. Round thirteen
+  (`configs/plans/llama_t2_fv_round13.txt`) tries the instruction's effect at the single
+  position that predicts the first reply token.
+- Swahili relevance is low either way (0.76 asked, 0.73 steered): that is the model's limit.
+- tiny-aya follows the instruction almost always; its steered scores on these pairs are only
+  available for other questions (0.990 on the first ten), so no direct comparison yet.
