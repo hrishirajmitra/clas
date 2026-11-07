@@ -770,6 +770,19 @@ Weakest pairs: Maltese to German (OR 0.886), Hindi to German (LFS 0.943), Swahil
 (OR 0.936). The sources are the other 19 track languages, low-resource ones included; no
 source needed special handling.
 
+## Full T3 track: tiny-aya Russian targets, Llama German targets
+
+19 sources, 70 questions each, full-length answers, local judge on the first 4000 characters.
+
+| model | target | setting | LFS | OR | LSS | looping answers |
+|---|---|---|---:|---:|---:|---:|
+| tiny-aya | Russian | table `aya_v1` | 0.987 | 0.983 | **0.985** | 10 of 1330 |
+| Llama | German | layer 20, s=0.75 | 0.982 | 0.959 | **0.971** | 35 of 1330 |
+
+Weakest pairs: Persian to Russian on tiny-aya (LFS 0.914); Thai to German (LFS 0.943, OR 0.907)
+and Russian to German (LFS 0.943, OR 0.929) on Llama. On Llama the looping answers cost 0.024
+of relevance, more than all other faults together (0.017).
+
 ## Where the relevance goes: answers that end in a loop
 
 `scripts/loop_report.py` on the full T1 runs. An answer counts as looping when its tail repeats
