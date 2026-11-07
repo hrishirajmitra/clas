@@ -16,3 +16,8 @@ common --model tiny-aya --track t1 --max-new-tokens 1024 --pairs ru:ja es:ja ru:
 --floor 0 --tag loop
 --steps 24 --fade 24 --tag loop
 --steps 96 --fade 96 --tag loop
+
+# Some answers only repeat a translation of the question from their first words. Does that
+# stop when the question's own positions are left unsteered?
+--prompt-mode last --tag loop
+--prompt-mode none --tag loop
