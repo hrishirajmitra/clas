@@ -1,0 +1,12 @@
+# tiny-aya, round twelve: generate looping answers again with another setting. Round eleven
+# showed that the unsteered model almost never loops (2 of 420), that lifting the steering
+# once a loop has formed rarely breaks it, and that different settings loop on different
+# questions. Same six pairs as round eleven. Run as an array, one line per task.
+common --model tiny-aya --track t1 --max-new-tokens 1024 --pairs ru:ja es:ja ru:ko fr:ko ru:zh es:zh --acts $CLAS_OUT/acts/tiny-aya-global.pt --out $CLAS_OUT/loops --layers 12 --strengths 2 --steps 48 --fade 48 --floor 0.5
+
+# every pass at full strength, then the gate
+--fallback steps=none method=gate,strength=1,steps=none --tag fbA
+# a lower floor, then another layer, then the gate
+--fallback floor=0.25 layers=20,strength=1,steps=none method=gate,strength=1,steps=none --tag fbB
+# weaker from the start, then other layers
+--fallback strength=1.5 layers=8,strength=1.5,steps=none layers=20,strength=1,steps=none --tag fbC

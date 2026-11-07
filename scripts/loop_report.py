@@ -14,18 +14,7 @@ import sys
 from pathlib import Path
 
 from steer.kit import read_json
-
-
-def loop_onset(text: str, max_period: int = 120, min_reps: int = 4, min_span: int = 100):
-    """Character index where the repeating tail of `text` begins, or None if there is none."""
-    n, best = len(text), None
-    for period in range(1, max_period + 1):
-        i = n - period - 1
-        while i >= 0 and text[i] == text[i + period]:
-            i -= 1
-        if n - (i + 1) >= max(min_reps * period, min_span) and (best is None or i + 1 < best):
-            best = i + 1
-    return best
+from steer.loops import loop_onset
 
 
 def main() -> int:

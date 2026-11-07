@@ -33,9 +33,28 @@ import torch
 
 from steer.generate import generate
 from steer.kit import L, load_questions, write_json
+from steer.loops import loop_onset
 from steer.models import load, resolve
 from steer.hooks import Add, Clamp, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
+
+
+def parse_overrides(text: str) -> dict:
+    """Turn "steps=48,fade=48,floor=0.5" or "layers=16+18,steps=none" into a settings change."""
+    out = {}
+    for item in text.split(","):
+        key, value = item.split("=")
+        if key == "layers":
+            out[key] = [int(v) for v in value.split("+")]
+        elif key in ("method", "prompt_mode"):
+            out[key] = value
+        elif key in ("steps", "fade", "rank"):
+            out[key] = None if value == "none" else int(value)
+        elif key in ("strength", "floor"):
+            out[key] = float(value)
+        else:
+            raise ValueError(f"cannot change {key!r} in a fallback")
+    return out
 
 
 def main() -> int:
@@ -66,6 +85,9 @@ def main() -> int:
                    help="fraction of the edit kept after --steps and --fade (default: none)")
     p.add_argument("--release", nargs=2, type=float, default=None, metavar=("SCALE", "HOLD"),
                    help="while an answer repeats itself, scale its edit by SCALE for HOLD passes")
+    p.add_argument("--fallback", nargs="+", default=[], metavar="KEY=VALUE,...",
+                   help="settings tried in turn for answers that end in a repeating tail, each "
+                        "a change to the main setting, e.g. steps=48,fade=48,floor=0.5")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean: also push away from these languages' means")
     p.add_argument("--target-table", type=Path, default=None,
@@ -116,6 +138,7 @@ def main() -> int:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
+                    "fallback": [],
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -124,14 +147,16 @@ def main() -> int:
         away = {k: float(v) for k, v in (item.split("=") for item in args.away)}
         base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
                 "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
-                "release": args.release}
+                "release": args.release,
+                "fallback": [parse_overrides(item) for item in args.fallback]}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
             + ("" if not args.fade else f"_f{args.fade}") \
             + ("" if not args.floor else f"_m{args.floor:g}") \
             + "".join(f"_a{k}{v:g}" for k, v in away.items()) \
-            + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") + tag
+            + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
+            + ("" if not args.fallback else f"_fb{len(args.fallback)}") + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
         configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
         for ls in layer_sets:
@@ -165,6 +190,13 @@ def main() -> int:
             out[l] = Clamp(basis, centre, clamp_target(means, tgt, l, basis, centre), strength)
         return out
 
+    def schedule_for(src, tgt, cfg):
+        schedule = {"edits": edits_for(src, tgt, cfg), "prompt": cfg["prompt_mode"],
+                    "steps": cfg["steps"], "fade": cfg["fade"], "floor": cfg["floor"]}
+        if cfg["release"]:
+            schedule["release"] = LoopRelease(cfg["release"][0], int(cfg["release"][1]))
+        return schedule
+
     for name, setting_for in configs:
         out_dir = args.out / model_id.split("/")[-1] / track_dir / name
         for i, (src, tgt) in enumerate(pairs, 1):
@@ -173,16 +205,24 @@ def main() -> int:
                 print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: exists, skipping")
                 continue
             cfg = setting_for(tgt)
-            schedule = {} if cfg is None else {
-                "edits": edits_for(src, tgt, cfg), "prompt": cfg["prompt_mode"],
-                "steps": cfg["steps"], "fade": cfg["fade"], "floor": cfg["floor"]}
-            if cfg is not None and cfg["release"]:
-                schedule["release"] = LoopRelease(cfg["release"][0], int(cfg["release"][1]))
+            schedule = {} if cfg is None else schedule_for(src, tgt, cfg)
             prompts = questions[src]
             if args.instructed:
                 prompts = [f"{q}\n{L.get(tgt).instruction}" for q in prompts]
             outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
                                batch_size=args.batch_size, **schedule)
+            # Answers that end in a loop are generated again with each fallback setting in turn.
+            redone = []
+            for change in (cfg or {}).get("fallback", []):
+                again = [j for j, o in enumerate(outputs) if loop_onset(o) is not None]
+                redone.append(len(again))
+                if not again:
+                    break
+                new = generate(model, tok, [prompts[j] for j in again],
+                               max_new_tokens=args.max_new_tokens, batch_size=args.batch_size,
+                               **schedule_for(src, tgt, {**cfg, **change}))
+                for j, o in zip(again, new):
+                    outputs[j] = o
             write_json(path, {
                 "source_language": src, "target_language": tgt, "model": model_id,
                 "method": name, "track": args.track,
@@ -191,6 +231,8 @@ def main() -> int:
                                 zip(questions[src], prompts, outputs), first)],
             })
             note = f", {schedule['release'].released} released" if "release" in schedule else ""
+            if redone:
+                note += f", redone {'+'.join(map(str, redone))}"
             print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations{note}",
                   flush=True)
     return 0
