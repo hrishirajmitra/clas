@@ -1,0 +1,20 @@
+# Llama, round thirteen: an instruction-derived vector at the last prompt position.
+# Asked directly, Llama writes Maltese that passes the language check every time (English to
+# Maltese LFS 1.00, OR 0.70) while steering reaches 0.33 / 0.71, so the ability is there.
+# Round eight averaged the state over the reply and failed. Here the vector is the state at the
+# single position that predicts the first reply token, with the instruction minus without
+# (scripts/cache_instruction.py --new-tokens 1, questions 0 to 29), added at that position only.
+# Generation prompts are unchanged. Ten T2 pairs, held-out questions 30 to 69.
+common --model llama --track t2 --first-question 30 -k 40 --max-new-tokens 128 --pairs en:mt ar:sw fr:th hi:fa zh:uk ko:tr de:cs es:el ja:vi ru:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-instr-last.pt --src-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-plain-last.pt --tag fv-held --prompt-mode last
+
+# the prompt pass only, one layer
+--layers 8 --strengths 1 --steps 1
+--layers 12 --strengths 1 --steps 1
+--layers 16 --strengths 1 --steps 1
+--layers 20 --strengths 1 --steps 1
+--layers 12 --strengths 2 --steps 1
+# several layers at once
+--layers 8 10 12 14 16 --strengths 0.5 --steps 1
+# and on every generated token as well
+--layers 12 --strengths 1
+--layers 16 --strengths 1
