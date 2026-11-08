@@ -899,3 +899,51 @@ Maltese answers).
   labelled Danish, both mostly from Hindi questions (Hindi to Czech LFS 0.63, Hindi to
   Norwegian 0.66), and Persian answers under the confidence bar. Round fourteen
   (`configs/plans/aya_t2_neighbours_round14.txt`) pushes away from Slovak, Danish and Dari.
+
+## Reference: asking for the language directly, T1 pairs
+
+Plan: `configs/plans/ceiling_dev.txt`. Six T1 pairs, questions 0 to 29, up to 128 new tokens,
+180 answers per model, against steering on the same pairs and questions.
+
+| model | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| Llama | asked directly | 0.539 | 0.953 | 0.688 |
+| Llama | steering, layer 20, s=0.75 | 0.983 | 0.944 | **0.963** |
+| tiny-aya | asked directly | 0.989 | 0.981 | **0.985** |
+| tiny-aya | steering, layer 12, s=2 | 0.967 | 0.992 | 0.979 |
+
+- Llama ignores the appended instruction on most questions that are not in English (Hindi to
+  Spanish LFS 0.10, Korean to English 0.13, Arabic to German and French to Japanese 0.50);
+  steering switches the language almost every time at the same relevance.
+- tiny-aya obeys the instruction; steering is level with it on these pairs, within the noise
+  of 180 answers.
+
+## Round ten: push away from English for Chinese and Japanese targets
+
+Plan: `configs/plans/zh_latin_round10.txt`. Four sources (en, hi, ar, ko), questions 0 to 29,
+full-length answers, 120 answers per row. The aim was to remove the Latin-script words that
+make the language check miss.
+
+| model | target | setting | LFS | OR | LSS |
+|---|---|---|---:|---:|---:|
+| Llama | zh | layer 20, s=0.75 | 0.933 | 0.996 | 0.964 |
+| Llama | zh | away from English w=0.25 | 0.950 | 0.992 | 0.970 |
+| Llama | zh | away from English w=0.5 | 0.942 | 0.967 | 0.954 |
+| Llama | ja | layer 20, s=0.75 | 0.867 | 0.900 | 0.883 |
+| Llama | ja | away from English w=0.5 | 0.933 | 0.900 | 0.916 |
+| Llama | ja | away from Chinese w=0.5 and English w=0.5 | 0.925 | 0.812 | 0.865 |
+| tiny-aya | zh | layer 12, s=2 | 0.883 | 0.992 | 0.934 |
+| tiny-aya | zh | away from English w=0.5 | 0.867 | 0.967 | 0.914 |
+| tiny-aya | zh | away from English w=1 | 0.908 | 0.879 | 0.894 |
+| tiny-aya | ja | layer 12, s=2 | 0.858 | 0.912 | 0.885 |
+| tiny-aya | ja | away from English w=1 | 0.583 | 0.542 | 0.562 |
+| tiny-aya | ja | away from Chinese w=0.5 and English w=0.5 | 0.425 | 0.596 | 0.496 |
+
+- Chinese: no effect beyond one or two answers on either model. The Latin-script words are
+  names and terms the model chooses to keep; a push away from the English mean does not
+  remove them.
+- Japanese on Llama: eight more hits of 120 at unchanged relevance, the same size as the gain
+  that the push away from Chinese showed on this subset and lost at full scale. Not adopted
+  without a full-scale check.
+- tiny-aya: harmful for Japanese at any weight tried. Its extra pushes are closed for these two
+  targets.
