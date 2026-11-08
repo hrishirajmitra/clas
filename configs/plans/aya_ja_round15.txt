@@ -1,0 +1,15 @@
+# tiny-aya, round fifteen: Japanese targets. The full T3 run scores 0.842 for Japanese (LFS
+# 0.843, OR 0.840) against 0.983 and 0.985 for German and Russian; 222 of 1330 answers end in a
+# loop. In round twelve a constant push at layer 20, s=1 cleared every loop it was given as a
+# fallback, so it is tried here as the main setting too. Eight sources, weakest first, 35
+# questions, full-length answers. Run as an array, one line per task.
+common --model tiny-aya --track t3 --t3-target ja -k 35 --max-new-tokens 1024 --pairs mt:ja vi:ja el:ja sw:ja fa:ja ru:ja es:ja en:ja --acts $CLAS_OUT/acts/tiny-aya-global.pt --out $CLAS_OUT/loops --tag ja35
+
+--layers 12 --strengths 2
+--layers 12 --strengths 2 --steps 48 --fade 48 --floor 0.5 --fallback layers=20,strength=1,steps=none method=gate,layers=12,strength=1,steps=none
+--layers 20 --strengths 1
+--layers 20 --strengths 1.5
+--layers 16 --strengths 1
+--layers 20 --strengths 1 --fallback layers=12,strength=2,steps=48,fade=48,floor=0.5 method=gate,layers=12,strength=1
+--layers 12 --strengths 1.5
+--method gate --layers 12 --strengths 1

@@ -784,7 +784,19 @@ source needed special handling.
 Weakest pairs: Persian to Russian on tiny-aya (LFS 0.914); Thai to German (LFS 0.943, OR 0.907)
 and Russian to German (LFS 0.943, OR 0.929) on Llama. On Llama's German targets the looping
 answers cost 0.024 of relevance, more than all other faults together (0.017); on its Russian
-targets 0.010 against 0.019. Japanese targets are running.
+targets 0.010 against 0.019.
+
+tiny-aya, Japanese targets (table `aya_v1`, layer 12, s=2):
+
+| LFS | OR | LSS | pairs | looping answers |
+|---:|---:|---:|---:|---:|
+| 0.843 | 0.840 | **0.842** | 19 | 222 of 1330 |
+
+Japanese is far behind the other two targets. One answer in six ends in a loop, and the loops
+cost 0.099 of relevance (other faults 0.061). The weakest sources are the low-resource ones:
+Maltese (LFS 0.71, OR 0.42), Vietnamese (0.60, 0.77), Greek (0.73, 0.68), Swahili (0.70, 0.72),
+Persian (0.74, 0.78). Round fifteen (`configs/plans/aya_ja_round15.txt`) looks for a better
+setting. Llama's Japanese targets are queued.
 
 ## Where the relevance goes: answers that end in a loop
 
