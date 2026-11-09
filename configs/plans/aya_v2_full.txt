@@ -1,0 +1,20 @@
+# tiny-aya, table v2 at full scale. Round fifteen found layer 20, s=1 far better than layer 12,
+# s=2 for Japanese targets (0.943 against 0.751 on eight T3 sources); round fourteen found that
+# a push away from Slovak and Danish removes the neighbour drift for Czech and Norwegian. This
+# reruns the affected targets with all sources and 70 questions, to compare pair by pair with
+# the full runs: T3 Japanese (19 pairs), T1 Japanese (9 pairs), T2 Czech and Norwegian (20
+# pairs). The last three lines test layer 20, s=1 on the other two T1 targets that loop most,
+# Korean and Chinese (18 pairs). Run as an array, one line per task.
+common --model tiny-aya --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --out $CLAS_OUT/full
+
+--target-table configs/targets/aya_v2.json --track t3 --t3-target ja --shard 0/3
+--target-table configs/targets/aya_v2.json --track t3 --t3-target ja --shard 1/3
+--target-table configs/targets/aya_v2.json --track t3 --t3-target ja --shard 2/3
+--target-table configs/targets/aya_v2.json --track t1 --pairs ar:ja de:ja en:ja es:ja fr:ja hi:ja ko:ja ru:ja zh:ja --shard 0/2
+--target-table configs/targets/aya_v2.json --track t1 --pairs ar:ja de:ja en:ja es:ja fr:ja hi:ja ko:ja ru:ja zh:ja --shard 1/2
+--target-table configs/targets/aya_v2.json --track t2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 0/3
+--target-table configs/targets/aya_v2.json --track t2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 1/3
+--target-table configs/targets/aya_v2.json --track t2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 2/3
+--layers 20 --strengths 1 --track t1 --pairs ar:ko de:ko en:ko es:ko fr:ko hi:ko ja:ko ru:ko zh:ko ar:zh de:zh en:zh es:zh fr:zh hi:zh ja:zh ko:zh ru:zh --shard 0/3
+--layers 20 --strengths 1 --track t1 --pairs ar:ko de:ko en:ko es:ko fr:ko hi:ko ja:ko ru:ko zh:ko ar:zh de:zh en:zh es:zh fr:zh hi:zh ja:zh ko:zh ru:zh --shard 1/3
+--layers 20 --strengths 1 --track t1 --pairs ar:ko de:ko en:ko es:ko fr:ko hi:ko ja:ko ru:ko zh:ko ar:zh de:zh en:zh es:zh fr:zh hi:zh ja:zh ko:zh ru:zh --shard 2/3

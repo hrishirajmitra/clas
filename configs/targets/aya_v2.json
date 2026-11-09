@@ -1,0 +1,9 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2},
+  "targets": {
+    "ru": {"away": {"uk": 1}},
+    "ja": {"layers": [20], "strength": 1},
+    "cs": {"away": {"sk": 0.5}},
+    "no": {"away": {"da": 1}}
+  }
+}

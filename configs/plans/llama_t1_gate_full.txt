@@ -1,0 +1,11 @@
+# Llama, the closed-loop gate at full scale on the T1 targets that loop most. In round eleven
+# the gate (layer 20, s=1) beat layer 20, s=0.75 on all eight loop-prone pairs (0.945 against
+# 0.917, LFS and OR both higher). Arabic, Hindi, Japanese and Korean targets carry 260 of the
+# 322 loops in the full T1 run; this reruns their 36 pairs with all 70 questions, one target per
+# task, to compare pair by pair with that run.
+common --model llama --track t1 --max-new-tokens 1024 --method gate --layers 20 --strengths 1 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/full --tag nobos
+
+--pairs de:ar en:ar es:ar fr:ar hi:ar ja:ar ko:ar ru:ar zh:ar
+--pairs ar:hi de:hi en:hi es:hi fr:hi ja:hi ko:hi ru:hi zh:hi
+--pairs ar:ja de:ja en:ja es:ja fr:ja hi:ja ko:ja ru:ja zh:ja
+--pairs ar:ko de:ko en:ko es:ko fr:ko hi:ko ja:ko ru:ko zh:ko
