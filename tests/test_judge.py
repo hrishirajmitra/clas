@@ -1,0 +1,103 @@
+"""scripts/judge.py with the judge model and language identifier replaced by stubs."""
+
+import csv
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_judge():
+    spec = importlib.util.spec_from_file_location("judge_script", ROOT / "scripts" / "judge.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FakeKit:
+    JUDGE_USER = "{source} {question} {target} {response}"
+    JUDGES = {"or": "OR {source} {target}", "lq": "LQ {source} {target}"}
+
+    @staticmethod
+    def parse_rating(text):
+        return int(text)
+
+    @staticmethod
+    def load_lid():
+        return None
+
+    @staticmethod
+    def predict_lang(lid, text, mapping, min_confidence):
+        return text.split(":")[0]  # answers are written as "<language>:<text>"
+
+
+def make_config(root: Path, name: str, pairs) -> None:
+    d = root / name
+    d.mkdir(parents=True)
+    for src, tgt in pairs:
+        results = [{"original_prompt": "q", "output": f"{tgt}:a"},
+                   {"original_prompt": "q", "output": f"{src}:b"}]
+        (d / f"{src}_to_{tgt}.json").write_text(json.dumps(
+            {"source_language": src, "target_language": tgt, "results": results}))
+
+
+def run(judge, monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["judge.py", *map(str, argv)])
+    return judge.main()
+
+
+def stubbed(monkeypatch):
+    judge = load_judge()
+    seen = []
+
+    def fake_judge_texts(model, tok, conversations, max_new_tokens, batch_size):
+        kind = conversations[0][0]["content"][:2]
+        seen.append((kind, len(conversations)))
+        return ["2" if kind == "OR" else "1"] * len(conversations)
+
+    monkeypatch.setattr(judge, "load_scorer", lambda: FakeKit)
+    monkeypatch.setattr(judge, "load", lambda name: (None, None))
+    monkeypatch.setattr(judge, "judge_texts", fake_judge_texts)
+    return judge, seen
+
+
+def read_scores(path: Path) -> dict:
+    with path.open() as fh:
+        return {(r["config"], r["pair"]): r for r in csv.DictReader(fh)}
+
+
+def test_shards_merge_and_three_way_score(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    make_config(tmp_path, "a", [("en", "de"), ("fr", "de"), ("en", "fr")])
+    assert run(judge, monkeypatch, tmp_path, "--shard", "0/2") == 0
+    assert run(judge, monkeypatch, tmp_path, "--shard", "1/2") == 0
+    assert run(judge, monkeypatch, tmp_path) == 0
+    # Every file rated once by each judge across the two shards; the final run rates nothing.
+    assert sorted(seen) == [("LQ", 2)] * 3 + [("OR", 2)] * 3
+    cfg = tmp_path / "a"
+    assert sorted(p.name for p in cfg.glob("*.json") if "_to_" not in p.name) \
+        == ["judge.json", "quality.json"]
+    row = read_scores(tmp_path / "scores.csv")[("a", "en_to_de")]
+    assert float(row["lfs"]) == 0.5 and float(row["or"]) == 1.0 and float(row["lq"]) == 0.5
+    assert abs(float(row["lss"]) - 0.6) < 1e-4          # 3 / (1/0.5 + 1/1 + 1/0.5)
+    assert abs(float(row["lss2"]) - 2 / 3) < 1e-4
+
+
+def test_or_only_leaves_quality_blank(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    make_config(tmp_path, "b", [("en", "de")])
+    assert run(judge, monkeypatch, tmp_path, "--judges", "or") == 0
+    assert seen == [("OR", 2)]
+    row = read_scores(tmp_path / "scores.csv")[("b", "en_to_de")]
+    assert row["lq"] == "" and row["lss"] == "" and float(row["or"]) == 1.0
+
+
+def test_target_filter_writes_its_own_table(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    make_config(tmp_path, "c", [("en", "de"), ("en", "fr")])
+    assert run(judge, monkeypatch, tmp_path, "--targets", "fr") == 0
+    assert sorted(seen) == [("LQ", 2), ("OR", 2)]
+    assert not (tmp_path / "scores.csv").exists()
+    assert list(read_scores(tmp_path / "scores_fr.csv")) == [("c", "en_to_fr")]
