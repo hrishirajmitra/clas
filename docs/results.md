@@ -959,3 +959,110 @@ make the language check miss.
   without a full-scale check.
 - tiny-aya: harmful for Japanese at any weight tried. Its extra pushes are closed for these two
   targets.
+
+## Round eleven: remedies for looping answers (Llama)
+
+Plan: `configs/plans/llama_loops_round11.txt`. Eight loop-prone T1 pairs (en, es to ar; fr, ar
+to hi; ar, fr to ja; ar, de to ko), 70 questions, full-length answers, 560 answers per row,
+against the same pairs of the full T1 run.
+
+| setting | LFS | OR | LSS | looping answers |
+|---|---:|---:|---:|---:|
+| layer 20, s=0.75 (full T1 run) | 0.952 | 0.884 | 0.917 | 88 |
+| same, fade over 48 passes after 48 to 50% | 0.945 | 0.894 | 0.918 | 62 |
+| same, fade over 48 passes after 48 to 25% | 0.946 | 0.904 | 0.925 | 51 |
+| gate, layer 20, s=1 | 0.968 | 0.924 | **0.945** | 48 |
+| layer 20, s=0.75, generated tokens only | 0.670 | 0.863 | 0.754 | 126 |
+| same, with the fade to 50% | 0.525 | 0.892 | 0.661 | |
+| reference: asked directly, no steering | 0.609 | 0.988 | 0.753 | 7 |
+
+- The gate is ahead on every one of the eight pairs (Hindi targets from French 0.925 to 0.982,
+  from Arabic 0.909 to 0.943). It loops less (48 against 88), and its answers that do not loop
+  also rate higher (relevance lost to them 0.029 against 0.038). In round six, with answers
+  cut at 128 tokens, the gate was level with the reference on T1; at full length, where the
+  loops appear, it is clearly better. `configs/plans/llama_t1_gate_full.txt` reruns the Arabic,
+  Hindi, Japanese and Korean targets (36 pairs) at full scale.
+- Weakening the edit once the answer is under way removes some loops (88 to 51) for a smaller
+  gain than the gate.
+- Leaving the prompt unsteered loses the language: many answers start, and stay, in the
+  question's language.
+- Unsteered, the model loops on 7 of 560 answers, which confirms that the loops come from the
+  steering.
+- The two release rows (`--release`) were cancelled to free GPUs; in the offline check they
+  broke few loops.
+
+## Round thirteen: the instruction's effect at the last prompt position (Llama)
+
+Plan: `configs/plans/llama_t2_fv_round13.txt`. The vector is the state at the last prompt
+position with the "Respond in X." instruction minus the state without it, applied at that
+position. Ten T2 pairs, held-out questions 30 to 69, 128 new tokens, 400 answers per row.
+
+| setting | LFS | OR |
+|---|---:|---:|
+| prompt pass only: layer 8, 12, 16 or 20 at s=1, layer 12 at s=2, layers 8 to 16 at s=0.5 | 0.000 | 0.89 to 0.93 |
+| also on every generated token, layer 12, s=1 | 0.000 | 0.912 |
+| also on every generated token, layer 16, s=1 | 0.020 | 0.906 |
+| table v2 (same pairs and questions) | 0.893 | 0.853 |
+
+- No setting moves the language: every answer stays in the question's language (the 8 hits
+  are 7 Ukrainian answers to Chinese questions and one Vietnamese). Relevance stays at the
+  unsteered level because nothing changes.
+- My reading: the instruction works through attention to its own tokens at every later step,
+  and a state difference at one position does not carry that. The idea is closed; Maltese
+  remains the open problem for Llama.
+
+## Round fourteen: push away from the neighbouring language (tiny-aya, T2)
+
+Plan: `configs/plans/aya_t2_neighbours_round14.txt`. Contrast means for Slovak, Danish and Dari
+(FLORES+, `scripts/fetch_extra_flores.py`). Three sources per target including Hindi, the
+source that drifts most, questions 0 to 34, full-length answers, 105 answers per row.
+
+| target | setting | LFS | OR | LSS |
+|---|---|---:|---:|---:|
+| cs | layer 12, s=2 | 0.838 | 1.000 | 0.912 |
+| cs | away from Slovak w=0.5 | 0.990 | 1.000 | **0.995** |
+| cs | away from Slovak w=1 | 0.981 | 1.000 | 0.990 |
+| no | layer 12, s=2 | 0.876 | 0.995 | 0.932 |
+| no | away from Danish w=0.5 | 0.990 | 1.000 | 0.995 |
+| no | away from Danish w=1 | 1.000 | 1.000 | **1.000** |
+| fa | layer 12, s=2 | 0.943 | 0.981 | 0.962 |
+| fa | away from Dari w=0.5 | 0.933 | 0.990 | 0.961 |
+| fa | away from Dari w=1 | 0.952 | 0.986 | 0.969 |
+
+- For Czech and Norwegian the push removes the drift with no loss of relevance: Hindi to Czech
+  LFS 0.51 to 1.00, Hindi to Norwegian 0.63 to 1.00. Table `configs/targets/aya_v2.json` adopts
+  Slovak w=0.5 and Danish w=1, pending a full-scale check.
+- Persian moves by one or two answers of 105, within the noise. Its misses are answers under
+  the confidence bar rather than answers labelled Dari, so a push away from Dari has little to
+  act on. Not adopted.
+
+## Round fifteen: Japanese targets (tiny-aya)
+
+Plan: `configs/plans/aya_ja_round15.txt`. Eight T3 sources, weakest first (mt, vi, el, sw, fa,
+ru, es, en), questions 0 to 34, full-length answers, 280 answers per row.
+
+| setting | LFS | OR | LSS | looping answers |
+|---|---|---:|---:|---:|
+| layer 12, s=2 (table `aya_v1`) | 0.739 | 0.762 | 0.751 | 78 |
+| layer 12, s=1.5 | 0.896 | 0.900 | 0.898 | 30 |
+| gate, layer 12, s=1 | 0.746 | 0.766 | 0.756 | 67 |
+| layer 12, s=2, fade to 50%, fallbacks layer 20 s=1 then gate | 0.829 | 0.912 | 0.869 | 3 |
+| layer 16, s=1 | 0.907 | 0.964 | 0.935 | 12 |
+| layer 20, s=1 | 0.921 | 0.966 | **0.943** | 15 |
+| layer 20, s=1.5 | 0.914 | 0.945 | 0.929 | 28 |
+| layer 20, s=1, fallbacks layer 12 fading then gate | 0.911 | 0.959 | 0.934 | 4 |
+
+LSS by source, layer 12 at s=2 against layer 20 at s=1: Maltese 0.52 to 0.96, Vietnamese 0.63
+to 0.94, Greek 0.67 to 0.96, Swahili 0.72 to 0.91, Persian 0.75 to 0.91, Russian 0.77 to 0.94,
+Spanish 0.96 to 0.94, English 0.94 to 0.97.
+
+- A later layer at a lower strength lifts the weak sources most and costs nothing measurable
+  on the strong ones. Layer 12 at s=2 was chosen on T1 and T2 subsets early on and was never
+  rechecked for Japanese; whether other targets prefer layer 20 too is open, and Korean and
+  Chinese T1 targets are queued at layer 20, s=1.
+- Fallback regeneration removes almost every loop (78 to 3, 15 to 4), but the retried answers
+  rate lower than the good first answers, so on top of layer 20 the chain does not raise the
+  score (0.934 against 0.943). A better main setting matters more than a fallback.
+- Table `configs/targets/aya_v2.json` sets Japanese to layer 20, s=1.
+  `configs/plans/aya_v2_full.txt` reruns the affected targets at full scale: T3 Japanese, T1
+  Japanese, T2 Czech and Norwegian, and layer 20, s=1 for T1 Korean and Chinese.
