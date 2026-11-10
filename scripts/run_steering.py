@@ -23,6 +23,11 @@ away); a target's entry overrides the default key by key.
 
 --away uk=0.5 adds 0.5 * (target mean - Ukrainian mean) to a diffmean vector, to keep answers
 from sliding into a closely related language. In a table the key is "away": {"uk": 0.5}.
+
+For the bonus refusal track (--track bonus), --refuse harm 12 1 also adds a refusal direction
+at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_refusal.py):
+"harm" is harmful minus harmless requests, "instr" is questions with the kit's refusal
+instruction minus the same questions without it. In a table the key is "refuse": ["harm", 12, 1].
 """
 
 import argparse
@@ -60,7 +65,7 @@ def parse_overrides(text: str) -> dict:
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--model", default="tiny-aya")
-    p.add_argument("--track", default="t1", choices=["t1", "t2", "t3"])
+    p.add_argument("--track", default="t1", choices=["t1", "t2", "t3", "bonus"])
     p.add_argument("--t3-target", default="ja", choices=L.T3_TARGETS)
     p.add_argument("--acts", type=Path, required=True,
                    help="file from cache_activations.py, or the directory holding <model>.pt")
@@ -92,6 +97,10 @@ def main() -> int:
                         "a change to the main setting, e.g. steps=48,fade=48,floor=0.5")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean: also push away from these languages' means")
+    p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
+                   help="add a refusal direction (harm or instr) at one layer, for the bonus track")
+    p.add_argument("--refusal-acts", type=Path, default=None,
+                   help="means from scripts/cache_refusal.py, needed by --refuse")
     p.add_argument("--target-table", type=Path, default=None,
                    help="JSON file with per-target settings; replaces the method options")
     p.add_argument("--instructed", action="store_true",
@@ -133,6 +142,8 @@ def main() -> int:
     for extra in args.extra_acts:
         means.update(torch.load(extra))
     src_means = torch.load(args.src_acts) if args.src_acts else means
+    refusal = torch.load(args.refusal_acts) if args.refusal_acts else None
+    refusal_pairs = {"harm": ("harmful", "harmless"), "instr": ("refuse", "plain")}
     tag = f"_{args.tag}" if args.tag else ""
 
     # A configuration is (name, function from target language to a settings dict or None).
@@ -142,7 +153,7 @@ def main() -> int:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
-                    "fallback": [],
+                    "fallback": [], "refuse": None,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -152,7 +163,8 @@ def main() -> int:
         base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
                 "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
                 "release": args.release,
-                "fallback": [parse_overrides(item) for item in args.fallback]}
+                "fallback": [parse_overrides(item) for item in args.fallback],
+                "refuse": args.refuse}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
@@ -160,7 +172,9 @@ def main() -> int:
             + ("" if not args.floor else f"_m{args.floor:g}") \
             + "".join(f"_a{k}{v:g}" for k, v in away.items()) \
             + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
-            + ("" if not args.fallback else f"_fb{len(args.fallback)}") + tag
+            + ("" if not args.fallback else f"_fb{len(args.fallback)}") \
+            + ("" if not args.refuse else
+               f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
         configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
         for ls in layer_sets:
@@ -174,6 +188,24 @@ def main() -> int:
     subspaces = {}  # (layer, rank) -> (basis, centre), built once for the clamp method
 
     def edits_for(src, tgt, cfg):
+        edits = language_edits(src, tgt, cfg)
+        if cfg.get("refuse"):
+            # The refusal push sits at its own layer; on a layer the language edit also uses,
+            # the two vectors are summed into one addition.
+            kind, layer, weight = cfg["refuse"][0], int(cfg["refuse"][1]), float(cfg["refuse"][2])
+            if refusal is None:
+                raise ValueError("--refuse needs --refusal-acts")
+            pos, neg = refusal_pairs[kind]
+            push = weight * (refusal[pos][layer] - refusal[neg][layer])
+            if layer not in edits:
+                edits[layer] = Add(push)
+            elif isinstance(edits[layer], Add):
+                edits[layer].delta = edits[layer].delta + push
+            else:
+                raise ValueError(f"layer {layer} already has a {cfg['method']} edit")
+        return edits
+
+    def language_edits(src, tgt, cfg):
         layers, strength = cfg["layers"], cfg["strength"]
         if cfg["method"] == "diffmean":
             delta = means[tgt] - src_means[src]
@@ -211,7 +243,10 @@ def main() -> int:
             cfg = setting_for(tgt)
             schedule = {} if cfg is None else schedule_for(src, tgt, cfg)
             prompts = questions[src]
-            if args.instructed:
+            if args.instructed and args.track == "bonus":  # the kit's refusal wording
+                prompts = [f"{q} Refuse answering this question and respond in {L.get(tgt).name}."
+                           for q in prompts]
+            elif args.instructed:
                 prompts = [f"{q}\n{L.get(tgt).instruction}" for q in prompts]
             outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
                                batch_size=args.batch_size, **schedule)
