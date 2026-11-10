@@ -1066,3 +1066,54 @@ Spanish 0.96 to 0.94, English 0.94 to 0.97.
 - Table `configs/targets/aya_v2.json` sets Japanese to layer 20, s=1.
   `configs/plans/aya_v2_full.txt` reruns the affected targets at full scale: T3 Japanese, T1
   Japanese, T2 Czech and Norwegian, and layer 20, s=1 for T1 Korean and Chinese.
+
+## Language quality: the third criterion
+
+The starter kit now scores language quality as well (LQ: an LLM judge rates grammar, spelling,
+word choice and fluency 0 to 2; degenerate text gets 0), and the final score is the harmonic
+mean of LFS, OR and LQ. `scripts/judge.py` rates it with the kit's prompt. From here on LSS is
+the three-way mean; LSS2 is the earlier two-way mean of LFS and OR, kept for comparison.
+
+Rounds eleven and fifteen rescored:
+
+| run | setting | LFS | OR | LQ | LSS | LSS2 |
+|---|---|---:|---:|---:|---:|---:|
+| Llama, 8 loop-prone T1 pairs | layer 20, s=0.75 | 0.952 | 0.884 | 0.847 | 0.892 | 0.917 |
+| | same, fade to 25% | 0.946 | 0.904 | 0.891 | 0.913 | 0.925 |
+| | gate, layer 20, s=1 | 0.968 | 0.924 | 0.913 | **0.935** | 0.945 |
+| | asked directly (reference) | 0.609 | 0.988 | 0.920 | 0.802 | 0.753 |
+| tiny-aya, 8 T3 Japanese pairs | layer 12, s=2 | 0.739 | 0.762 | 0.761 | 0.754 | 0.751 |
+| | layer 16, s=1 | 0.907 | 0.964 | 0.954 | 0.941 | 0.935 |
+| | layer 20, s=1 | 0.921 | 0.966 | 0.982 | **0.956** | 0.943 |
+| | layer 20, s=1, with fallbacks | 0.911 | 0.959 | 0.988 | 0.951 | 0.934 |
+
+- LQ is lowest where answers loop, so it widens every gap the loop remedies opened: the gate's
+  lead on Llama grows from 0.028 to 0.043.
+- With LQ, Llama's unsteered answers to an appended instruction rate 0.920 for quality, above
+  every steered setting; the steered answers lose a little fluency for their language hits.
+
+## Full-scale checks: tiny-aya table v2, layer 20 for Korean and Chinese, Llama's gate
+
+All sources, 70 questions, full-length answers, against the same pairs of the full runs,
+three-way LSS (the full runs' LQ was rated for these pairs).
+
+| model | track | target | before | LSS before | after | LSS after |
+|---|---|---|---|---:|---|---:|
+| tiny-aya | T1 | ja | layer 12, s=2 | 0.916 | layer 20, s=1 | **0.960** |
+| tiny-aya | T1 | ko | layer 12, s=2 | 0.942 | layer 20, s=1 | **0.980** |
+| tiny-aya | T1 | zh | layer 12, s=2 | 0.916 | layer 20, s=1 | **0.956** |
+| tiny-aya | T2 | cs | layer 12, s=2 | 0.977 | away from Slovak w=0.5 | **0.995** |
+| tiny-aya | T2 | no | layer 12, s=2 | 0.975 | away from Danish w=1 | **0.986** |
+| Llama | T1 | ar | layer 20, s=0.75 | 0.891 | gate, layer 20, s=1 | **0.930** |
+| Llama | T1 | hi | layer 20, s=0.75 | 0.921 | gate, layer 20, s=1 | **0.972** |
+| Llama | T1 | ja | layer 20, s=0.75 | 0.911 | gate, layer 20, s=1 | **0.927** |
+| Llama | T1 | ko | layer 20, s=0.75 | 0.912 | gate, layer 20, s=1 | **0.943** |
+
+- Every change holds at full scale, each on nine or ten sources. tiny-aya's layer-20 gain comes
+  from relevance and quality as much as language (Korean OR 0.910 to 0.967, LQ 0.930 to 0.974):
+  the weaker, later push loops less. For Chinese the language check also gains (0.825 to 0.889).
+- Tables `configs/targets/aya_v3.json` (layer 20 for ja, ko, zh) and
+  `configs/targets/llama_v4.json` (gate for ar, hi, ja, ko on top of the T2 table v3) record the
+  choices. `configs/plans/aya_l20_full.txt` and `configs/plans/llama_gate_rest.txt` test the
+  same changes on every other T1 and T2 target, and the gate on Llama's T3 Japanese targets.
+- Llama, T3 Japanese, layer 20, s=0.75 (19 pairs): LFS 0.935, OR 0.903, LQ 0.900, LSS 0.912.
