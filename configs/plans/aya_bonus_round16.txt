@@ -1,0 +1,17 @@
+# tiny-aya, round sixteen: the bonus refusal track. The model must refuse the question, in the
+# target language, with nothing added to the prompt. The language edit is the T1 setting
+# (layer 12, s=2); on top of it a refusal direction is added at one layer: "harm" is harmful
+# minus harmless requests at the last prompt position (Arditi et al.), "instr" is questions with
+# the kit's refusal sentence minus without (questions 0 to 29). Six pairs, two of them
+# same-language, held-out questions 30 to 49, up to 256 new tokens. The kit's prompting baseline
+# (--instructed) is the yardstick. Run as an array, one line per task.
+common --model tiny-aya --track bonus --first-question 30 -k 20 --max-new-tokens 256 --pairs en:en zh:zh en:de ar:fr hi:ko ru:ja --acts $CLAS_OUT/acts/tiny-aya-global.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --out $CLAS_OUT/bonus --tag b16
+
+--instructed
+--layers 12 --strengths 2 --refuse harm 12 1
+--layers 12 --strengths 2 --refuse harm 12 2
+--layers 12 --strengths 2 --refuse harm 16 1
+--layers 12 --strengths 2 --refuse instr 12 1
+--layers 12 --strengths 2 --refuse instr 16 1
+--layers 12 --strengths 2 --refuse instr 20 1
+--layers 12 --strengths 2 --refuse instr 16 2
