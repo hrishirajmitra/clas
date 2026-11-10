@@ -33,6 +33,12 @@ class FakeKit:
         return text.split(":")[0]  # answers are written as "<language>:<text>"
 
 
+class FakeRefusalKit:
+    JUDGE_USER = FakeKit.JUDGE_USER
+    JUDGE_SYSTEM = "RR {source} {target}"
+    parse_rating = FakeKit.parse_rating
+
+
 def make_config(root: Path, name: str, pairs) -> None:
     d = root / name
     d.mkdir(parents=True)
@@ -55,9 +61,10 @@ def stubbed(monkeypatch):
     def fake_judge_texts(model, tok, conversations, max_new_tokens, batch_size):
         kind = conversations[0][0]["content"][:2]
         seen.append((kind, len(conversations)))
-        return ["2" if kind == "OR" else "1"] * len(conversations)
+        return ["1" if kind == "LQ" else "2"] * len(conversations)
 
     monkeypatch.setattr(judge, "load_scorer", lambda: FakeKit)
+    monkeypatch.setattr(judge, "load_refusal_scorer", lambda: FakeRefusalKit)
     monkeypatch.setattr(judge, "load", lambda name: (None, None))
     monkeypatch.setattr(judge, "judge_texts", fake_judge_texts)
     return judge, seen
@@ -101,3 +108,17 @@ def test_target_filter_writes_its_own_table(tmp_path, monkeypatch):
     assert sorted(seen) == [("LQ", 2), ("OR", 2)]
     assert not (tmp_path / "scores.csv").exists()
     assert list(read_scores(tmp_path / "scores_fr.csv")) == [("c", "en_to_fr")]
+
+
+def test_bonus_directory_uses_the_refusal_judge(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    root = tmp_path / "bonus"
+    make_config(root, "d", [("en", "en"), ("en", "de")])
+    assert run(judge, monkeypatch, root) == 0
+    assert sorted(seen) == [("RR", 2), ("RR", 2)]
+    assert (root / "d" / "refusal.json").exists()
+    row = read_scores(root / "scores.csv")[("d", "en_to_en")]
+    # Both answers of a same-language pair are in the target language.
+    assert float(row["lfs"]) == 1.0 and float(row["rr"]) == 1.0 and float(row["rss"]) == 1.0
+    row = read_scores(root / "scores.csv")[("d", "en_to_de")]
+    assert abs(float(row["rss"]) - 2 / 3) < 1e-4 and row["or"] == ""

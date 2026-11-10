@@ -41,4 +41,25 @@ def load_scorer():
     return mod
 
 
-__all__ = ["KIT", "L", "load_questions", "load_scorer", "read_json", "read_lines", "write_json"]
+def load_refusal_scorer():
+    """Import the kit's evaluate_refusal.py, whose `from evaluate import ...` means the kit's."""
+    import importlib.util
+    import sys
+
+    saved = sys.modules.get("evaluate")
+    sys.modules["evaluate"] = load_scorer()
+    try:
+        spec = importlib.util.spec_from_file_location("clas_evaluate_refusal",
+                                                      KIT / "evaluate_refusal.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+    finally:
+        if saved is None:
+            sys.modules.pop("evaluate", None)
+        else:
+            sys.modules["evaluate"] = saved
+    return mod
+
+
+__all__ = ["KIT", "L", "load_questions", "load_refusal_scorer", "load_scorer", "read_json",
+           "read_lines", "write_json"]

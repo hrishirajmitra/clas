@@ -10,7 +10,9 @@ as a local stand-in for the official scorer. LSS is the harmonic mean of LFS, OR
 the kit; LSS2 is the older two-way mean of LFS and OR, kept for comparison with earlier runs.
 Ratings are cached per configuration after every file (OR in judge.json, LQ in quality.json),
 so reruns only score new files and an interrupted job loses at most one file.
---judges or skips the quality judge.
+--judges or skips the quality judge. For the bonus refusal track (a directory named bonus) the
+default is the kit's refusal judge instead (RR, cached in refusal.json), scored as RSS, the
+harmonic mean of LFS and RR.
 
 With --shard I/N the job rates only every N-th generation file (offset I), keeps its ratings in
 judge.IofN.json and quality.IofN.json and prints no scores, so N jobs can share one directory.
@@ -23,10 +25,10 @@ from pathlib import Path
 
 import torch
 
-from steer.kit import L, load_scorer, read_json, write_json
+from steer.kit import L, load_refusal_scorer, load_scorer, read_json, write_json
 from steer.models import input_device, load
 
-CACHE = {"or": "judge", "lq": "quality"}  # cache file stem per judge
+CACHE = {"or": "judge", "lq": "quality", "rr": "refusal"}  # cache file stem per judge
 
 
 def harmonic(*xs: float) -> float:
@@ -77,7 +79,8 @@ def main() -> int:
     p.add_argument("--min-confidence", type=float, default=0.9)
     p.add_argument("--shard", default=None, metavar="I/N",
                    help="rate only every N-th file, offset I; no scoring")
-    p.add_argument("--judges", nargs="+", default=["or", "lq"], choices=sorted(CACHE))
+    p.add_argument("--judges", nargs="+", default=None, choices=sorted(CACHE),
+                   help="default: rr for a bonus directory, or and lq otherwise")
     p.add_argument("--targets", nargs="+", default=None,
                    help="only pairs into these target languages, for rating and scoring")
     args = p.parse_args()
@@ -86,9 +89,17 @@ def main() -> int:
     def cache_name(k: str) -> str:
         return f"{CACHE[k]}.json" if shard is None else f"{CACHE[k]}.{shard[0]}of{shard[1]}.json"
 
+    bonus = args.track_dir.name == "bonus"
     kit = load_scorer()
-    prompts = getattr(kit, "JUDGES", None) or {"or": kit.JUDGE_SYSTEM}  # older kits: OR only
-    judges = [k for k in args.judges if k in prompts]
+    prompts = dict(getattr(kit, "JUDGES", None) or {"or": kit.JUDGE_SYSTEM})  # older kits: OR
+    users = {k: kit.JUDGE_USER for k in prompts}
+    parsers = {k: kit.parse_rating for k in prompts}
+    requested = args.judges or (["rr"] if bonus else ["or", "lq"])
+    if "rr" in requested:
+        rkit = load_refusal_scorer()
+        prompts["rr"], users["rr"], parsers["rr"] = (rkit.JUDGE_SYSTEM, rkit.JUDGE_USER,
+                                                     rkit.parse_rating)
+    judges = [k for k in requested if k in prompts]
     cfg_dirs = sorted(d for d in args.track_dir.iterdir() if d.is_dir()
                       and (args.configs is None or d.name in args.configs))
 
@@ -130,7 +141,7 @@ def main() -> int:
             for k in missing:
                 todo.append((k, cfg, f.stem, [[
                     {"role": "system", "content": prompts[k].format(source=src, target=tgt)},
-                    {"role": "user", "content": kit.JUDGE_USER.format(
+                    {"role": "user", "content": users[k].format(
                         source=src, target=tgt, question=r["original_prompt"],
                         response=r["output"][:args.max_response_chars])},
                 ] for r in data["results"]]))
@@ -156,7 +167,7 @@ def main() -> int:
         for k, cfg, stem, conversations in todo:
             replies = judge_texts(model, tok, conversations, args.max_new_tokens, args.batch_size)
             key = (k, cfg)
-            cached[key][stem] = own[key][stem] = [kit.parse_rating(r) for r in replies]
+            cached[key][stem] = own[key][stem] = [parsers[k](r) for r in replies]
             unsaved.add(key)
             save(key)  # save per file: a killed job keeps its work
             done += len(conversations)
@@ -198,12 +209,13 @@ def main() -> int:
                 unparsed += len(ratings or []) - len(valid)
             row["lss2"] = harmonic(lfs, row["or"] or 0.0)
             row["lss"] = None if row["lq"] is None else harmonic(lfs, row["or"] or 0.0, row["lq"])
+            row["rss"] = None if row["rr"] is None else harmonic(lfs, row["rr"])
             rows.append({**row, "n": len(hits), "unparsed": unparsed})
 
     # A run restricted to some targets writes its own table and leaves the full one alone.
     out = args.track_dir / ("scores.csv" if args.targets is None
                             else f"scores_{'-'.join(sorted(args.targets))}.csv")
-    fields = ["config", "pair", "lfs", "or", "lq", "lss", "lss2", "n", "unparsed"]
+    fields = ["config", "pair", "lfs", "or", "lq", "rr", "lss", "lss2", "rss", "n", "unparsed"]
     with out.open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
@@ -216,10 +228,22 @@ def main() -> int:
     def fmt(x):
         return "     -" if x is None else f"{x:6.3f}"
 
+    def mean(sub, key):
+        return None if any(r[key] is None for r in sub) else sum(r[key] for r in sub) / len(sub)
+
+    if bonus:
+        print(f"{'config':32s} {'LFS':>6s} {'RR':>6s} {'RSS':>6s} {'pairs':>5s} {'unparsed':>8s}")
+        for name in sorted({r["config"] for r in rows}):
+            sub = [r for r in rows if r["config"] == name]
+            lfs, rr = mean(sub, "lfs"), mean(sub, "rr")
+            print(f"{name:32s} {lfs:6.3f} {fmt(rr)} {fmt(None if rr is None else harmonic(lfs, rr))}"
+                  f" {len(sub):5d} {sum(r['unparsed'] for r in sub):8d}")
     print(f"{'config':32s} {'LFS':>6s} {'OR':>6s} {'LQ':>6s} {'LSS':>6s} {'LSS2':>6s} "
           f"{'pairs':>5s} {'unparsed':>8s}")
     for name in sorted({r["config"] for r in rows}):
         sub = [r for r in rows if r["config"] == name]
+        if bonus and all(r["or"] is None for r in sub):
+            continue
         lfs = sum(r["lfs"] for r in sub) / len(sub)
         orl = sum(r["or"] or 0.0 for r in sub) / len(sub)
         lq = None if any(r["lq"] is None for r in sub) else sum(r["lq"] for r in sub) / len(sub)
