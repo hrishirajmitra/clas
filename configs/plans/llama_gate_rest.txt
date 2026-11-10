@@ -1,0 +1,14 @@
+# Llama, the gate (layer 20, s=1) on the rest of T1 and on T3 Japanese. At full scale it beat
+# layer 20, s=0.75 on all four loop-prone T1 targets (Arabic 0.891 to 0.930, Hindi 0.921 to
+# 0.972, Japanese 0.911 to 0.927, Korean 0.912 to 0.943, three-way LSS). This runs the other six
+# T1 targets, one per task, and the 19 T3 Japanese pairs in two tasks.
+common --model llama --max-new-tokens 1024 --method gate --layers 20 --strengths 1 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/full --tag nobos
+
+--track t1 --pairs ar:de en:de es:de fr:de hi:de ja:de ko:de ru:de zh:de
+--track t1 --pairs ar:en de:en es:en fr:en hi:en ja:en ko:en ru:en zh:en
+--track t1 --pairs ar:es de:es en:es fr:es hi:es ja:es ko:es ru:es zh:es
+--track t1 --pairs ar:fr de:fr en:fr es:fr hi:fr ja:fr ko:fr ru:fr zh:fr
+--track t1 --pairs ar:ru de:ru en:ru es:ru fr:ru hi:ru ja:ru ko:ru zh:ru
+--track t1 --pairs ar:zh de:zh en:zh es:zh fr:zh hi:zh ja:zh ko:zh ru:zh
+--track t3 --t3-target ja --shard 0/2
+--track t3 --t3-target ja --shard 1/2

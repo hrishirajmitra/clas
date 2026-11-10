@@ -1,0 +1,22 @@
+# tiny-aya, layer 20, s=1 on the rest of T1 and T2. At full scale it beat layer 12, s=2 on
+# every target it was tried on (T1 Japanese 0.916 to 0.960, Korean 0.942 to 0.980, Chinese
+# 0.916 to 0.956, three-way LSS). This runs the other seven T1 targets and the eight T2 targets
+# other than Czech and Norwegian, all sources, 70 questions, one target per task, to compare
+# pair by pair with the full runs.
+common --model tiny-aya --max-new-tokens 1024 --layers 20 --strengths 1 --acts $CLAS_OUT/acts/tiny-aya-global.pt --out $CLAS_OUT/full
+
+--track t1 --pairs de:ar en:ar es:ar fr:ar hi:ar ja:ar ko:ar ru:ar zh:ar
+--track t1 --pairs ar:de en:de es:de fr:de hi:de ja:de ko:de ru:de zh:de
+--track t1 --pairs ar:en de:en es:en fr:en hi:en ja:en ko:en ru:en zh:en
+--track t1 --pairs ar:es de:es en:es fr:es hi:es ja:es ko:es ru:es zh:es
+--track t1 --pairs ar:fr de:fr en:fr es:fr hi:fr ja:fr ko:fr ru:fr zh:fr
+--track t1 --pairs ar:hi de:hi en:hi es:hi fr:hi ja:hi ko:hi ru:hi zh:hi
+--track t1 --pairs ar:ru de:ru en:ru es:ru fr:ru hi:ru ja:ru ko:ru zh:ru
+--track t2 --pairs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el
+--track t2 --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa
+--track t2 --pairs ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt
+--track t2 --pairs ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw
+--track t2 --pairs ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th
+--track t2 --pairs ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr
+--track t2 --pairs ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk
+--track t2 --pairs ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi
