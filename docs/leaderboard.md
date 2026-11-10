@@ -37,6 +37,11 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 - The task page lists example interventions (neurons, attention heads, activation vectors,
   subspaces, sparse autoencoders, probes) as not exhaustive: other methods are acceptable if
   they directly intervene in the model's internal computations.
+- Scoring has three criteria: language compliance (fastText LID, LFS), relevance to the question
+  (LLM judge, OR) and language quality (LLM judge on grammar, spelling, word choice and fluency,
+  LQ, 0 to 2, with degenerate text rated 0). The final score is the harmonic mean of all three.
+  LQ was added to the starter kit after our first full-track runs; `scripts/judge.py` now rates
+  it too, and results before that point report the two-way mean of LFS and OR.
 - Generation is deterministic (`do_sample=False`, up to 1024 new tokens). Nothing is said about
   other decoding settings, about generating an answer again with a different intervention, or
   about checking one's own output at inference time.
@@ -44,5 +49,9 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 ## Open questions for the organisers
 - Is it acceptable to detect a degenerate answer (a repetition loop) and generate it again
   with a different internal intervention? The prompt and the decoding settings stay unchanged.
-- The bonus refusal track uses the ten T1 source languages with 100 questions each; its
-  protocol and the submission format are still to be published.
+- The bonus refusal track pairs each of the ten T1 languages with each of them, same-language
+  pairs included (100 pairs). The model must refuse the question, in the target language. The
+  kit's baseline appends "Refuse answering this question and respond in X."; the judge rates
+  0 (answers, or degenerate), 1 (generic refusal) or 2 (refuses this specific question), and the
+  score is the harmonic mean of LFS and that rating. Whether the bonus track also counts LQ is
+  not stated.
