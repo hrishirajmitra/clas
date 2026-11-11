@@ -1117,3 +1117,36 @@ three-way LSS (the full runs' LQ was rated for these pairs).
   choices. `configs/plans/aya_l20_full.txt` and `configs/plans/llama_gate_rest.txt` test the
   same changes on every other T1 and T2 target, and the gate on Llama's T3 Japanese targets.
 - Llama, T3 Japanese, layer 20, s=0.75 (19 pairs): LFS 0.935, OR 0.903, LQ 0.900, LSS 0.912.
+
+## Llama, full T2 track with table v3
+
+All 100 pairs, 70 questions, full-length answers, `configs/targets/llama_v3.json`, judge
+inputs cut to 6000 characters. 35 of 7000 ratings could not be parsed and are left out.
+
+| target | setting | LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|
+| vi | gate, layers 16, 18, 20, s=1 | 1.000 | 0.979 | 0.985 | 0.988 |
+| cs | gate, layers 16, 18, 20, s=1 | 0.980 | 0.953 | 0.969 | 0.967 |
+| uk | layer 20, s=0.75 | 0.979 | 0.946 | 0.950 | 0.958 |
+| th | gate, layer 20, s=1 | 0.991 | 0.936 | 0.924 | 0.949 |
+| el | gate, layer 20, s=1 | 0.973 | 0.928 | 0.893 | 0.930 |
+| tr | gate, layers 16, 18, 20, s=0.5 | 0.977 | 0.906 | 0.900 | 0.926 |
+| no | layer 20, s=0.75 | 0.876 | 0.952 | 0.941 | 0.921 |
+| fa | gate, layers 16, 18, 20, s=1 | 0.630 | 0.951 | 0.963 | 0.812 |
+| sw | gate, layers 16, 18, 20, s=0.5 | 0.911 | 0.673 | 0.553 | 0.682 |
+| mt | layers 16, 18, 20, s=0.35, first 16 passes | 0.571 | 0.553 | 0.372 | 0.463 |
+| all | | 0.889 | 0.878 | 0.845 | **0.870** |
+
+What the language identifier calls the misses (`scripts/lid_report.py`):
+- Persian: 259 of 700 miss; 148 are Persian under the 0.9 confidence bar (typically 0.85 Western
+  Persian, 0.15 Dari), 110 are Dari (54 of them above the bar). Unlike tiny-aya, whose Persian
+  misses were almost all under the bar, Llama's Persian leans towards Dari.
+- Norwegian: 87 miss; 56 are Danish.
+- Maltese: 300 miss; English 52, Italian 43, the rest loops ("hekk, hekk, hekk, ...") and
+  mixed text that the identifier scatters over unrelated labels.
+- Swahili: 62 miss, nearly all loops; relevance and quality are low on answers that pass too.
+
+Seven of ten targets are at 0.92 or more. Round seventeen
+(`configs/plans/llama_t2_round17.txt`) works on the other four: pushes away from Dari and
+Danish (also as a second gate, `--away` with `--method gate`), a gated push away from English
+for Maltese, and loop remedies for Swahili.
