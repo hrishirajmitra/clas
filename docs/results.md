@@ -1117,6 +1117,9 @@ three-way LSS (the full runs' LQ was rated for these pairs).
   choices. `configs/plans/aya_l20_full.txt` and `configs/plans/llama_gate_rest.txt` test the
   same changes on every other T1 and T2 target, and the gate on Llama's T3 Japanese targets.
 - Llama, T3 Japanese, layer 20, s=0.75 (19 pairs): LFS 0.935, OR 0.903, LQ 0.900, LSS 0.912.
+- tiny-aya, T3 Japanese (19 pairs): table v1 (layer 12, s=2) LFS 0.843, OR 0.840, LQ 0.856,
+  LSS 0.846; table v2 (layer 20, s=1) LFS 0.932, OR 0.969, LQ 0.980, LSS **0.960**. The gain seen
+  on eight sources in round fifteen holds on all nineteen.
 
 ## Llama, full T2 track with table v3
 
