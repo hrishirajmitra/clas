@@ -74,6 +74,24 @@ class Chain:
         return hidden
 
 
+class Early:
+    """An edit applied on the prompt pass and the next `steps - 1` passes only.
+
+    It keeps its own count, so it can share a layer (inside a Chain) with an edit on another
+    schedule. A pass that carries more than one position is taken to be a new prompt and
+    restarts the count; with a cache every later pass carries one new token.
+    """
+
+    def __init__(self, edit, steps: int):
+        self.edit, self.steps, self.seen = edit, steps, 0
+
+    def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
+        if hidden.dim() == 3 and hidden.shape[1] > 1:
+            self.seen = 0
+        self.seen += 1
+        return self.edit(hidden) if self.seen <= self.steps else hidden
+
+
 def _apply(output, edit, last_only: bool, weight: float = 1.0):
     hidden = output[0] if isinstance(output, tuple) else output
     if last_only:

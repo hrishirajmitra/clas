@@ -193,3 +193,14 @@ def test_chain_applies_edits_in_order_and_away_gate_spares_target_like_states():
     unit = (tgt - other) / (tgt - other).norm()
     near = other + 0.1 * torch.randn(16)
     assert ((away(near) - other) @ unit - (tgt - other).norm()).abs() < 1e-4
+
+
+def test_early_edit_acts_on_the_prompt_and_first_tokens_then_stops():
+    from steer.hooks import Add, Early
+
+    edit = Early(Add(torch.ones(4)), steps=2)
+    prompt, token = torch.zeros(1, 3, 4), torch.zeros(1, 1, 4)
+    assert torch.equal(edit(prompt), prompt + 1)   # pass 1: the prompt
+    assert torch.equal(edit(token), token + 1)     # pass 2: first new token
+    assert torch.equal(edit(token), token)         # pass 3 onwards: untouched
+    assert torch.equal(edit(prompt), prompt + 1)   # a new prompt restarts the count

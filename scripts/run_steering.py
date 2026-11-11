@@ -30,6 +30,8 @@ For the bonus refusal track (--track bonus), --refuse harm 12 1 also adds a refu
 at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_refusal.py):
 "harm" is harmful minus harmless requests, "instr" is questions with the kit's refusal
 instruction minus the same questions without it. In a table the key is "refuse": ["harm", 12, 1].
+--refuse-steps N keeps the push for the prompt pass and the first N-1 new tokens only (table key
+"refuse_steps"); refusing is decided in the first tokens of the reply.
 
 --learned FILE adds the per-target corrections fitted by scripts/train_vector.py at their layer:
 on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
@@ -47,7 +49,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.loops import loop_onset
 from steer.models import load, resolve
-from steer.hooks import Add, Chain, Clamp, LoopRelease, gate
+from steer.hooks import Add, Chain, Clamp, Early, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -107,6 +109,8 @@ def main() -> int:
                    help="diffmean or gate: also push away from these languages' means")
     p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
                    help="add a refusal direction (harm or instr) at one layer, for the bonus track")
+    p.add_argument("--refuse-steps", type=int, default=None,
+                   help="apply the refusal push on the prompt pass and the first N-1 tokens only")
     p.add_argument("--refusal-acts", type=Path, default=None,
                    help="means from scripts/cache_refusal.py, needed by --refuse")
     p.add_argument("--learned", default=None,
@@ -163,7 +167,7 @@ def main() -> int:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
-                    "fallback": [], "refuse": None, "learned": None,
+                    "fallback": [], "refuse": None, "refuse_steps": None, "learned": None,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -174,7 +178,8 @@ def main() -> int:
                 "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
                 "release": args.release,
                 "fallback": [parse_overrides(item) for item in args.fallback],
-                "refuse": args.refuse, "learned": args.learned}
+                "refuse": args.refuse, "refuse_steps": args.refuse_steps,
+                "learned": args.learned}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
@@ -185,6 +190,7 @@ def main() -> int:
             + ("" if not args.fallback else f"_fb{len(args.fallback)}") \
             + ("" if not args.refuse else
                f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
+            + ("" if not args.refuse_steps else f"n{args.refuse_steps}") \
             + ("" if not args.learned else
                "_lrn" + Path(args.learned).stem.rsplit("learned", 1)[-1].strip("-")) + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
@@ -204,18 +210,21 @@ def main() -> int:
         edits = language_edits(src, tgt, cfg)
         if cfg.get("refuse"):
             # The refusal push sits at its own layer; on a layer the language edit also uses,
-            # the two vectors are summed into one addition.
+            # the two are summed into one addition, or chained if either is not an addition or
+            # the push has its own duration.
             kind, layer, weight = cfg["refuse"][0], int(cfg["refuse"][1]), float(cfg["refuse"][2])
             if refusal is None:
                 raise ValueError("--refuse needs --refusal-acts")
             pos, neg = refusal_pairs[kind]
-            push = weight * (refusal[pos][layer] - refusal[neg][layer])
+            push = Add(weight * (refusal[pos][layer] - refusal[neg][layer]))
+            if cfg.get("refuse_steps"):
+                push = Early(push, int(cfg["refuse_steps"]))
             if layer not in edits:
-                edits[layer] = Add(push)
-            elif isinstance(edits[layer], Add):
-                edits[layer].delta = edits[layer].delta + push
+                edits[layer] = push
+            elif isinstance(edits[layer], Add) and isinstance(push, Add):
+                edits[layer].delta = edits[layer].delta + push.delta
             else:
-                raise ValueError(f"layer {layer} already has a {cfg['method']} edit")
+                edits[layer] = Chain(edits[layer], push)
         if cfg.get("learned"):
             path = os.path.expandvars(str(cfg["learned"]))
             if path not in fits:
