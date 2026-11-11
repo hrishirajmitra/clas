@@ -178,3 +178,18 @@ def test_row_weights_scale_the_edit_per_sequence(tiny_model):
         second = _logits(tiny_model, ids)
     assert torch.allclose(base[0], second[0], atol=1e-6)
     assert not torch.allclose(base[1], second[1])
+
+
+def test_chain_applies_edits_in_order_and_away_gate_spares_target_like_states():
+    from steer.hooks import Add, Chain, gate
+
+    torch.manual_seed(1)
+    src, tgt, other = torch.randn(16), torch.randn(16), torch.randn(16)
+    h = torch.randn(3, 16)
+    a, b = Add(torch.ones(16)), Add(2 * torch.ones(16))
+    assert torch.allclose(Chain(a, b)(h), h + 3)
+    away = gate(other, tgt)
+    assert torch.allclose(away(tgt + 0.0), tgt, atol=1e-5)  # the target mean is left alone
+    unit = (tgt - other) / (tgt - other).norm()
+    near = other + 0.1 * torch.randn(16)
+    assert ((away(near) - other) @ unit - (tgt - other).norm()).abs() < 1e-4

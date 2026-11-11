@@ -62,6 +62,18 @@ def gate(source_mean: torch.Tensor, target_mean: torch.Tensor, strength: float =
     return Clamp((delta / norm)[None], source_mean, norm[None], strength, raise_only=True)
 
 
+class Chain:
+    """Several edits on one layer, applied one after the other."""
+
+    def __init__(self, *edits):
+        self.edits = edits
+
+    def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
+        for edit in self.edits:
+            hidden = edit(hidden)
+        return hidden
+
+
 def _apply(output, edit, last_only: bool, weight: float = 1.0):
     hidden = output[0] if isinstance(output, tuple) else output
     if last_only:

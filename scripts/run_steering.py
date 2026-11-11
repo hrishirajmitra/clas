@@ -23,6 +23,8 @@ away); a target's entry overrides the default key by key.
 
 --away uk=0.5 adds 0.5 * (target mean - Ukrainian mean) to a diffmean vector, to keep answers
 from sliding into a closely related language. In a table the key is "away": {"uk": 0.5}.
+With the gate method it adds a second gate along the Ukrainian-to-target direction instead,
+which moves a state up to 0.5 of its shortfall and leaves states already past the target alone.
 
 For the bonus refusal track (--track bonus), --refuse harm 12 1 also adds a refusal direction
 at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_refusal.py):
@@ -40,7 +42,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.loops import loop_onset
 from steer.models import load, resolve
-from steer.hooks import Add, Clamp, LoopRelease, gate
+from steer.hooks import Add, Chain, Clamp, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -96,7 +98,7 @@ def main() -> int:
                    help="settings tried in turn for answers that end in a repeating tail, each "
                         "a change to the main setting, e.g. steps=48,fade=48,floor=0.5")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
-                   help="diffmean: also push away from these languages' means")
+                   help="diffmean or gate: also push away from these languages' means")
     p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
                    help="add a refusal direction (harm or instr) at one layer, for the bonus track")
     p.add_argument("--refusal-acts", type=Path, default=None,
@@ -214,7 +216,12 @@ def main() -> int:
                     delta = delta + weight * (means[tgt] - means[other])
             return {l: Add(delta[l], strength) for l in layers}
         if cfg["method"] == "gate":
-            return {l: gate(src_means[src][l], means[tgt][l], strength) for l in layers}
+            # A push away from a neighbour is a second gate, along the neighbour-to-target
+            # direction: it only acts on states closer to the neighbour than the target mean.
+            return {l: Chain(gate(src_means[src][l], means[tgt][l], strength),
+                             *(gate(means[other][l], means[tgt][l], weight)
+                               for other, weight in cfg["away"].items() if other != tgt))
+                    for l in layers}
         if cfg["method"] != "clamp":
             raise ValueError(f"unknown method {cfg['method']!r}")
         out = {}

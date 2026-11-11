@@ -1,0 +1,40 @@
+# Llama, round seventeen: the four weak targets of the full T2 run (table v3, three-way LSS:
+# Maltese 0.463, Swahili 0.682, Persian 0.812, Norwegian 0.921). In that run 110 of 259 missed
+# Persian answers are labelled Dari (54 of them above the confidence bar) and 56 of 87 missed
+# Norwegian answers Danish, so both get the push away from the neighbour that fixed Czech and
+# Norwegian on tiny-aya, in its additive form and, where the table uses the gate, as a second
+# gate that only acts on states closer to the neighbour than the target mean. Maltese answers
+# fall into English (52) and Italian (43) or loop; Swahili misses are almost all loops.
+# Three weakest sources per target, questions 0 to 34, full-length answers. Run as an array.
+
+# Persian: table v3 uses the gate on layers 16, 18, 20 at s=1.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --pairs ja:fa en:fa hi:fa --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/neigh --tag r17
+
+--method gate --layers 16 18 20 --strengths 1
+--method gate --layers 16 18 20 --strengths 1 --away prs=0.5
+--method gate --layers 16 18 20 --strengths 1 --away prs=1
+--layers 20 --strengths 0.75 --away prs=0.5
+
+# Norwegian: table v3 uses the default, layer 20 at s=0.75.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --pairs ko:no es:no ja:no --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/neigh --tag r17
+
+--layers 20 --strengths 0.75
+--layers 20 --strengths 0.75 --away da=0.5
+--layers 20 --strengths 0.75 --away da=1
+--method gate --layers 20 --strengths 1 --away da=1
+
+# Maltese: table v3 uses layers 16, 18, 20 at s=0.35 for the first 16 passes. The additive
+# push away from English cost relevance in the Maltese sweep; the gated form only acts on
+# English-like states.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --pairs en:mt hi:mt ko:mt --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/neigh --tag r17
+
+--layers 16 18 20 --strengths 0.35 --steps 16
+--method gate --layers 16 18 20 --strengths 1 --away en=0.5
+--method gate --layers 20 --strengths 1 --away en=1
+
+# Swahili: table v3 uses the gate on layers 16, 18, 20 at s=0.5; the misses are loops.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --pairs hi:sw ko:sw en:sw --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/neigh --tag r17
+
+--method gate --layers 16 18 20 --strengths 0.5
+--method gate --layers 20 --strengths 1
+--method gate --layers 16 18 20 --strengths 0.5 --steps 48 --fade 48 --floor 0.25
