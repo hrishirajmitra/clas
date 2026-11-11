@@ -38,6 +38,29 @@ paper before citing a number or relying on an implementation detail.
 Not planned: SAE-based variants (no SAE for tiny-aya, weak in the benchmark paper) and trained
 low-rank adapters (reported to hurt unseen languages).
 
+## Later reading: methods for the open problems
+Read at abstract level unless noted; numbers are the papers' own.
+- **Fitted steering vectors.** BiPO (Cao et al., NeurIPS 2024, arXiv 2406.00045) and Mahmoud et
+  al. (arXiv 2505.12584) treat the vector as the only trainable parameter. Our version
+  (`scripts/train_vector.py`, round eighteen) fits a correction on top of DiffMean so the steered
+  model reproduces its own instructed replies; it targets Llama's Maltese, where every mean-based
+  vector failed.
+- **Sparse dimensions** (Zhong et al., EACL 2026, arXiv 2510.07213): overwrite only the K=400
+  dimensions where the target and reference means differ most. Llama-3.1-8B, layer 21: language
+  accuracy 93.9 on high-resource targets. One hook; a candidate for fewer loops.
+- **Norm-preserving edits.** Angular Steering (Vu and Nguyen, NeurIPS 2025, arXiv 2510.26243)
+  rotates in a 2-D plane; Selective Steering (Dang and Ngo, arXiv 2601.19375) reports that
+  Angular Steering's implementation does not keep the norm and breaks models under 7B.
+- **Adaptive strength**: Dynamically Scaled Activation Steering (Ferrando et al., arXiv
+  2512.03661) and EnSToM (Suh et al., Findings ACL 2025, arXiv 2505.16526) scale the edit per
+  token; our gate is a parameter-free relative.
+- **Language neurons** (Gurgurov et al., AACL 2025, arXiv 2507.22608): reported to work less well
+  for low-resource languages, so unlikely to help Maltese.
+- **Refusal across languages**: the refusal direction transfers across 14 languages (Wang et al.,
+  arXiv 2505.17306); Aziz et al. (arXiv 2606.01196) find Llama needs target-language calibration.
+  Candidate changes for the bonus track: make the refusal direction orthogonal to the language
+  direction, and apply it only over the first tokens, where refusal is decided.
+
 ## Open questions nobody seems to have answered
 - Does steering only the first few generated tokens keep the language? No published comparison
   found; `exp/clamp-schedule` adds the schedule to test it.

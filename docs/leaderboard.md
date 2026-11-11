@@ -49,6 +49,9 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 ## Open questions for the organisers
 - Is it acceptable to detect a degenerate answer (a repetition loop) and generate it again
   with a different internal intervention? The prompt and the decoding settings stay unchanged.
+- Is a steering vector fitted by gradient descent acceptable, with the weights frozen and the
+  model's own instructed replies to non-task requests as the training signal? At inference it
+  is a fixed vector added to the residual stream, like a difference of means.
 - The bonus refusal track pairs each of the ten T1 languages with each of them, same-language
   pairs included (100 pairs). The model must refuse the question, in the target language. The
   kit's baseline appends "Refuse answering this question and respond in X."; the judge rates
