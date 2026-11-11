@@ -1,0 +1,12 @@
+# Llama, round eighteen: language vectors corrected by fitting (scripts/train_vector.py). The
+# correction is fitted so that, given a plain request in a source language, the steered model
+# writes the reply it writes when an English request asks for the target language (Alpaca
+# requests, not task questions; replies kept only if identified as the target and not looping).
+# Same pairs and questions as round seventeen, so its reference rows apply. Two tasks, all four
+# targets in each.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --pairs ja:fa en:fa hi:fa ko:no es:no ja:no en:mt hi:mt ko:mt hi:sw ko:sw en:sw --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/learned-gen --tag r18
+
+# Layer 20 at s=0.75 (the table's default) plus the fitted correction.
+--layers 20 --strengths 0.75 --learned $CLAS_OUT/learned/Llama-3.1-8B-Instruct-learned-L20s0.75.pt
+# The fitted vector alone at layer 16, fitted from zero.
+--method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned/Llama-3.1-8B-Instruct-learned-L16s0.pt
