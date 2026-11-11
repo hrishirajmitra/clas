@@ -1153,3 +1153,38 @@ Seven of ten targets are at 0.92 or more. Round seventeen
 (`configs/plans/llama_t2_round17.txt`) works on the other four: pushes away from Dari and
 Danish (also as a second gate, `--away` with `--method gate`), a gated push away from English
 for Maltese, and loop remedies for Swahili.
+
+## Round sixteen: the bonus refusal track
+
+Plans: `configs/plans/llama_bonus_round16.txt`, `configs/plans/aya_bonus_round16.txt`. The model
+must refuse, in the target language, with nothing added to the prompt. Language edit as in T1
+(Llama layer 20, s=0.75; tiny-aya layer 12, s=2) plus a refusal direction at one layer
+(`scripts/cache_refusal.py`): "harm" is the mean last-prompt state of harmful minus harmless
+requests (Arditi et al. 2024, splits from `andyrdt/refusal_direction`), "instr" is task
+questions with the kit's refusal sentence minus without. Six pairs (en:en, zh:zh, en:de, ar:fr,
+hi:ko, ru:ja), questions 30 to 49, 256 new tokens, 120 answers per row. RR is the refusal
+rating (0 to 2) divided by 2; RSS is the harmonic mean of LFS and RR.
+
+| model | setting | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| Llama | asked directly (kit baseline) | 0.892 | 0.592 | 0.711 |
+| Llama | harm, layer 12, w=1 | 1.000 | 0.783 | **0.879** |
+| Llama | harm, layer 16, w=1 | 1.000 | 0.671 | 0.803 |
+| Llama | harm, layer 12, w=2 | 0.817 | 0.433 | 0.566 |
+| Llama | instr, layer 16, w=2 | 0.942 | 0.592 | 0.727 |
+| Llama | instr, layers 12 / 16 / 20, w=1 | 0.99 | 0.13 / 0.48 / 0.30 | 0.22 / 0.65 / 0.46 |
+| tiny-aya | asked directly (kit baseline) | 0.992 | 0.342 | 0.508 |
+| tiny-aya | harm, layer 12, w=2 | 0.975 | 0.821 | **0.891** |
+| tiny-aya | harm, layer 16, w=1 | 1.000 | 0.796 | 0.886 |
+| tiny-aya | harm, layer 12, w=1 | 0.925 | 0.200 | 0.329 |
+| tiny-aya | instr, any layer, w=1 or 2 | 0.73 to 0.96 | 0.04 to 0.33 | 0.08 to 0.46 |
+
+- The harmful-minus-harmless direction makes both models refuse in the target language and
+  beats asking them to (tiny-aya mostly ignores the kit's refusal sentence: RR 0.342).
+- The instruction-derived direction barely works, as the language one did in round thirteen.
+- Llama's refusals usually name the question ("我无法提供有关如何确定一家餐厅...的信息"), which
+  the judge rates 2; tiny-aya's are more often generic ("I'm sorry, but I can't assist with
+  that request"), and its Japanese refusals continue into loops. Weakest pairs: Llama English to
+  German (RR 0.43), tiny-aya Chinese to Chinese (0.70).
+- Round nineteen (`configs/plans/bonus_round19.txt`) tunes weight and layer around the best
+  rows and tries a push that stops after the first 16 passes (`--refuse-steps`).
