@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Fit a per-target correction to the language vector so that the steered model, given a plain
+question, writes what it writes when the question asks for the target language.
+
+python scripts/train_vector.py --model llama --data-dir $CLAS_DATA \
+    --acts $ACTS/Llama-3.1-8B-Instruct-nobos.pt --work $CLAS_OUT/learned \
+    --targets mt sw --fits 20:0.75 16:0
+Writes <work>/<model>-learned-L<layer>s<base>.pt per fit: {"layer", "base", "vectors": {target:
+u}}, used by run_steering.py --learned. The edit at that layer becomes
+base * (target mean - source mean) + u; with base 0, u alone (--method learned).
+
+Data, built once and cached in <work>:
+  prompts       requests from the Alpaca-derived harmless split (fetch_refusal_prompts.py), not
+                the task's questions, so validation and test questions stay unseen
+  translations  each request translated by the model itself into two source languages, kept
+                only if the language identifier agrees
+  replies       the model's reply to the English request followed by the kit's "Respond in X."
+                sentence, kept only if it is identified as the target and does not loop
+The instruction is used here, offline, as the teacher; when steering, prompts are plain.
+Training pairs are (request in a source language, no instruction) -> instructed reply, and u is
+fitted by gradient descent on the reply tokens (end-of-turn included); the weights never change.
+"""
+
+import argparse
+import json
+import random
+from pathlib import Path
+
+import torch
+
+from steer.generate import chat_text, generate
+from steer.hooks import decoder_layers
+from steer.kit import L, load_scorer
+from steer.loops import loop_onset
+from steer.models import input_device, load, resolve
+
+SOURCES = ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "ru", "zh"]
+TRANSLATE = "Translate the following request into {name}. Reply with the translation only.\n\n{q}"
+
+
+def cached(path: Path, build):
+    if path.exists():
+        return json.loads(path.read_text())
+    obj = build()
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=1))
+    return obj
+
+
+def encode(tok, prompt: str, reply: str):
+    """Prompt ids and reply ids (with the template's end-of-turn tokens) for one pair."""
+    head = chat_text(tok, prompt)
+    full = tok.apply_chat_template([{"role": "user", "content": prompt},
+                                    {"role": "assistant", "content": reply}], tokenize=False)
+    if not full.startswith(head):
+        raise ValueError("chat template does not extend the generation prompt")
+    return (tok(head, add_special_tokens=False)["input_ids"],
+            tok(full[len(head):], add_special_tokens=False)["input_ids"])
+
+
+def batch_loss(model, tok, layer, edit, batch):
+    """Mean cross-entropy on the reply tokens with `edit` added to `layer`'s output."""
+    ids, mask, labels = [], [], []
+    width = max(len(p) + len(r) for p, r in batch)
+    for p, r in batch:
+        seq = p + r
+        pad = width - len(seq)
+        ids.append(seq + [tok.pad_token_id] * pad)
+        mask.append([1] * len(seq) + [0] * pad)
+        labels.append([-100] * len(p) + r + [-100] * pad)
+    dev = input_device(model)
+    ids, mask = torch.tensor(ids, device=dev), torch.tensor(mask, device=dev)
+    labels = torch.tensor(labels)
+
+    def hook(_mod, _inp, out):
+        hidden = out[0] if isinstance(out, tuple) else out
+        hidden = hidden + edit.to(device=hidden.device, dtype=hidden.dtype)
+        return (hidden,) + out[1:] if isinstance(out, tuple) else hidden
+
+    handle = decoder_layers(model)[layer].register_forward_hook(hook)
+    try:
+        hidden = model.model(input_ids=ids, attention_mask=mask).last_hidden_state
+    finally:
+        handle.remove()
+    # Position t predicts token t + 1: score only the reply tokens.
+    tgt = labels[:, 1:]
+    keep = (tgt != -100).nonzero(as_tuple=True)
+    h = hidden[:, :-1][keep[0].to(hidden.device), keep[1].to(hidden.device)]
+    logits = model.lm_head(h.to(model.lm_head.weight.device)).float()
+    logits = logits * getattr(model, "logit_scale", 1.0)  # Cohere models scale their logits
+    return torch.nn.functional.cross_entropy(logits, tgt[keep].to(logits.device))
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--model", default="llama")
+    p.add_argument("--data-dir", type=Path, required=True)
+    p.add_argument("--acts", type=Path, required=True, help="language means (cache_activations)")
+    p.add_argument("--work", type=Path, required=True)
+    p.add_argument("--targets", nargs="+", required=True)
+    p.add_argument("--fits", nargs="+", default=["20:0.75"], metavar="LAYER:BASE",
+                   help="layer and DiffMean strength the correction is fitted on top of")
+    p.add_argument("-n", "--num-prompts", type=int, default=160)
+    p.add_argument("--reply-tokens", type=int, default=192)
+    p.add_argument("--epochs", type=int, default=3)
+    p.add_argument("--batch", type=int, default=4)
+    p.add_argument("--lr", type=float, default=5e-3)
+    p.add_argument("--l2", type=float, default=1e-3, help="penalty on |u|^2 / |delta|^2")
+    p.add_argument("--gen-batch", type=int, default=16)
+    args = p.parse_args()
+    args.work.mkdir(parents=True, exist_ok=True)
+    stem = resolve(args.model).split("/")[-1]
+
+    rng = random.Random(0)
+    pool = [x["instruction"] for x in
+            json.loads((args.data_dir / "refusal" / "harmless_train.json").read_text())]
+    pool = [q for q in pool if 20 <= len(q) <= 200 and "\n" not in q]
+    prompts = rng.sample(pool, args.num_prompts)
+
+    model, tok = load(args.model)
+    kit = load_scorer()
+    lid, mapping = kit.load_lid(), L.flores_to_code()
+    is_lang = lambda text, code: kit.predict_lang(lid, text, mapping, 0.9) == code
+
+    def build_translations():
+        # Prompt i goes to two source languages, rotating, so every source gets a share.
+        jobs = [(i, SOURCES[(2 * i + j) % len(SOURCES)]) for i in range(len(prompts))
+                for j in range(2)]
+        out = []
+        todo = [(i, s) for i, s in jobs if s != "en"]
+        texts = generate(model, tok, [TRANSLATE.format(name=L.get(s).name, q=prompts[i])
+                                      for i, s in todo],
+                         max_new_tokens=160, batch_size=args.gen_batch)
+        for (i, s), t in zip(todo, texts):
+            if t and is_lang(t, s):
+                out.append({"idx": i, "lang": s, "text": t})
+        out += [{"idx": i, "lang": "en", "text": prompts[i]} for i, s in jobs if s == "en"]
+        return out
+
+    translations = cached(args.work / f"{stem}-translations.json", build_translations)
+    print(f"{len(translations)} source requests kept", flush=True)
+
+    replies = {}
+    for code in args.targets:
+        def build_replies(code=code):
+            texts = generate(model, tok, [f"{q}\n{L.get(code).instruction}" for q in prompts],
+                             max_new_tokens=args.reply_tokens, batch_size=args.gen_batch)
+            return {str(i): t for i, t in enumerate(texts)
+                    if t and is_lang(t, code) and loop_onset(t) is None}
+        replies[code] = cached(args.work / f"{stem}-replies-{code}.json", build_replies)
+        print(f"{code}: {len(replies[code])} of {len(prompts)} instructed replies kept",
+              flush=True)
+
+    means = torch.load(args.acts)
+    # Only u needs a gradient. With one pair per pass, the layers after `layer` keep about
+    # 1 GB of activations for the backward pass, so no checkpointing is needed.
+    model.requires_grad_(False)
+    scale = 1024.0  # static loss scale: the model runs in fp16
+    for fit in args.fits:
+        layer, base = int(fit.split(":")[0]), float(fit.split(":")[1])
+        learned = {"layer": layer, "base": base, "vectors": {}}
+        for code in args.targets:
+            pairs = [(t["lang"], encode(tok, t["text"], replies[code][str(t["idx"])]))
+                     for t in translations
+                     if str(t["idx"]) in replies[code] and t["lang"] != code]
+            rng.shuffle(pairs)
+            n_dev = max(4, len(pairs) // 10)
+            dev, train = pairs[:n_dev], pairs[n_dev:]
+            deltas = {s: (means[code][layer] - means[s][layer]).float() for s in SOURCES}
+            ref = torch.stack(list(deltas.values())).norm(dim=-1).mean()
+            u = torch.zeros_like(deltas["en"], requires_grad=True)
+            opt = torch.optim.Adam([u], lr=args.lr)
+
+            def evaluate(vec):
+                with torch.no_grad():
+                    losses = [batch_loss(model, tok, layer, base * deltas[s] + vec, [pr]).item()
+                              for s, pr in dev]
+                return sum(losses) / len(losses)
+
+            best = (evaluate(u.detach()), u.detach().clone())
+            print(f"L{layer} base {base:g} {code}: {len(train)} train, {len(dev)} dev pairs; "
+                  f"dev loss with u=0 {best[0]:.3f}", flush=True)
+            for epoch in range(args.epochs):
+                rng.shuffle(train)
+                for i in range(0, len(train), args.batch):
+                    chunk = train[i:i + args.batch]
+                    opt.zero_grad()
+                    total = 0.0
+                    for s, pr in chunk:  # one pair per pass keeps memory flat
+                        loss = batch_loss(model, tok, layer, base * deltas[s] + u, [pr])
+                        (loss * scale / len(chunk)).backward()
+                        total += loss.item() / len(chunk)
+                    grad = u.grad / scale
+                    if not torch.isfinite(grad).all():
+                        print("  non-finite gradient, step skipped", flush=True)
+                        continue
+                    u.grad = grad + 2 * args.l2 * u.detach() / ref ** 2
+                    opt.step()
+                score = evaluate(u.detach())
+                print(f"  epoch {epoch + 1}: train {total:.3f} dev {score:.3f} "
+                      f"|u| {u.norm().item():.2f} (|delta| {ref.item():.2f})", flush=True)
+                if score < best[0]:
+                    best = (score, u.detach().clone())
+            learned["vectors"][code] = best[1].cpu()
+        path = args.work / f"{stem}-learned-L{layer}s{base:g}.pt"
+        torch.save(learned, path)
+        print(f"saved -> {path}", flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

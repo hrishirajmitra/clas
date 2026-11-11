@@ -30,10 +30,15 @@ For the bonus refusal track (--track bonus), --refuse harm 12 1 also adds a refu
 at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_refusal.py):
 "harm" is harmful minus harmless requests, "instr" is questions with the kit's refusal
 instruction minus the same questions without it. In a table the key is "refuse": ["harm", 12, 1].
+
+--learned FILE adds the per-target corrections fitted by scripts/train_vector.py at their layer:
+on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
+--method learned, where the strength scales the correction. In a table the key is "learned".
 """
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 import torch
@@ -81,7 +86,8 @@ def main() -> int:
     p.add_argument("--strengths", type=float, nargs="+", default=[1.0])
     p.add_argument("--tag", default="",
                    help="suffix for configuration names, e.g. to mark a different activation file")
-    p.add_argument("--method", default="diffmean", choices=["diffmean", "clamp", "gate"])
+    p.add_argument("--method", default="diffmean",
+                   choices=["diffmean", "clamp", "gate", "learned"])
     p.add_argument("--rank", type=int, default=None,
                    help="clamp: number of language-subspace directions (default: all)")
     p.add_argument("--prompt-mode", default="all", choices=["all", "last", "none"],
@@ -103,6 +109,8 @@ def main() -> int:
                    help="add a refusal direction (harm or instr) at one layer, for the bonus track")
     p.add_argument("--refusal-acts", type=Path, default=None,
                    help="means from scripts/cache_refusal.py, needed by --refuse")
+    p.add_argument("--learned", default=None,
+                   help="corrections fitted by scripts/train_vector.py (see above)")
     p.add_argument("--target-table", type=Path, default=None,
                    help="JSON file with per-target settings; replaces the method options")
     p.add_argument("--instructed", action="store_true",
@@ -155,7 +163,7 @@ def main() -> int:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
-                    "fallback": [], "refuse": None,
+                    "fallback": [], "refuse": None, "learned": None,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -166,7 +174,7 @@ def main() -> int:
                 "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
                 "release": args.release,
                 "fallback": [parse_overrides(item) for item in args.fallback],
-                "refuse": args.refuse}
+                "refuse": args.refuse, "learned": args.learned}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
@@ -176,7 +184,9 @@ def main() -> int:
             + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
             + ("" if not args.fallback else f"_fb{len(args.fallback)}") \
             + ("" if not args.refuse else
-               f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") + tag
+               f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
+            + ("" if not args.learned else
+               "_lrn" + Path(args.learned).stem.rsplit("learned", 1)[-1].strip("-")) + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
         configs = [("baseline", lambda tgt: None)] if 0.0 in args.strengths else []
         for ls in layer_sets:
@@ -188,6 +198,7 @@ def main() -> int:
     track_dir = args.track if args.track != "t3" else f"t3/{args.t3_target}"
     model, tok = load(args.model)
     subspaces = {}  # (layer, rank) -> (basis, centre), built once for the clamp method
+    fits = {}  # path -> corrections from train_vector.py, loaded once
 
     def edits_for(src, tgt, cfg):
         edits = language_edits(src, tgt, cfg)
@@ -205,6 +216,23 @@ def main() -> int:
                 edits[layer].delta = edits[layer].delta + push
             else:
                 raise ValueError(f"layer {layer} already has a {cfg['method']} edit")
+        if cfg.get("learned"):
+            path = os.path.expandvars(str(cfg["learned"]))
+            if path not in fits:
+                fits[path] = torch.load(path)
+            fit = fits[path]
+            layer, u = fit["layer"], fit["vectors"].get(tgt)
+            if u is None:
+                pass  # no correction fitted for this target
+            elif cfg["method"] == "learned":
+                if fit["base"] != 0:
+                    raise ValueError(f"{path} was fitted on top of diffmean; use --method diffmean")
+                edits[layer] = Add(u, cfg["strength"])
+            elif cfg["method"] != "diffmean" or layer not in edits \
+                    or abs(cfg["strength"] - fit["base"]) > 1e-6:
+                raise ValueError(f"{path} needs diffmean at layer {layer}, strength {fit['base']}")
+            else:
+                edits[layer].delta = edits[layer].delta + u
         return edits
 
     def language_edits(src, tgt, cfg):
@@ -215,6 +243,8 @@ def main() -> int:
                 if other != tgt:
                     delta = delta + weight * (means[tgt] - means[other])
             return {l: Add(delta[l], strength) for l in layers}
+        if cfg["method"] == "learned":
+            return {}  # the fitted correction alone, added in edits_for
         if cfg["method"] == "gate":
             # A push away from a neighbour is a second gate, along the neighbour-to-target
             # direction: it only acts on states closer to the neighbour than the target mean.
