@@ -1,0 +1,30 @@
+# Full-scale checks of the choices from rounds 17 to 21: all ten sources, 70 questions, up to
+# 1024 new tokens. Llama T2: table llama_v5 for Persian (gate, away from Dari 0.5) and Norwegian
+# (gate at layer 20, away from Danish), and llama_v5fit for Maltese (the vector fitted at layer
+# 16 by scripts/train_vector.py). Then the whole bonus track (100 pairs) with the best refusal
+# settings: Llama harm 14 w1 (round nineteen), tiny-aya harm 12 w2 (round sixteen).
+# Tasks 0 to 5 and 6 to 10 are Llama (two cards), 11 to 15 tiny-aya.
+common --model llama --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/full
+
+--target-table configs/targets/llama_v5.json --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 0/4
+--target-table configs/targets/llama_v5.json --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 1/4
+--target-table configs/targets/llama_v5.json --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 2/4
+--target-table configs/targets/llama_v5.json --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --shard 3/4
+--target-table configs/targets/llama_v5fit.json --pairs ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt --shard 0/2
+--target-table configs/targets/llama_v5fit.json --pairs ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt --shard 1/2
+
+common --model llama --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus.json --out $CLAS_OUT/bonus-full
+
+--shard 0/5
+--shard 1/5
+--shard 2/5
+--shard 3/5
+--shard 4/5
+
+common --model tiny-aya --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus.json --out $CLAS_OUT/bonus-full
+
+--shard 0/5
+--shard 1/5
+--shard 2/5
+--shard 3/5
+--shard 4/5

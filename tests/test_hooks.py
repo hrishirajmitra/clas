@@ -204,3 +204,18 @@ def test_early_edit_acts_on_the_prompt_and_first_tokens_then_stops():
     assert torch.equal(edit(token), token + 1)     # pass 2: first new token
     assert torch.equal(edit(token), token)         # pass 3 onwards: untouched
     assert torch.equal(edit(prompt), prompt + 1)   # a new prompt restarts the count
+
+
+def test_from_last_spares_the_question_positions_but_not_new_tokens():
+    from steer.hooks import Add, Early, FromLast
+
+    prompt, token = torch.zeros(2, 3, 4), torch.zeros(2, 1, 4)
+    out = FromLast(Add(torch.ones(4)))(prompt)
+    assert torch.equal(out[:, :-1], prompt[:, :-1])
+    assert torch.equal(out[:, -1], prompt[:, -1] + 1)
+    assert torch.equal(prompt, torch.zeros(2, 3, 4))  # the input is not edited in place
+    assert torch.equal(FromLast(Add(torch.ones(4)))(token), token + 1)
+    timed = Early(FromLast(Add(torch.ones(4))), steps=2)
+    assert torch.equal(timed(prompt)[:, -1], prompt[:, -1] + 1)
+    assert torch.equal(timed(token), token + 1)
+    assert torch.equal(timed(token), token)

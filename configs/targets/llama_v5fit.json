@@ -1,0 +1,18 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75},
+  "targets": {
+    "ar": {"method": "gate", "layers": [20], "strength": 1},
+    "hi": {"method": "gate", "layers": [20], "strength": 1},
+    "ja": {"method": "gate", "layers": [20], "strength": 1},
+    "ko": {"method": "gate", "layers": [20], "strength": 1},
+    "mt": {"method": "learned", "layers": [16], "strength": 1, "learned": "$CLAS_OUT/learned/Llama-3.1-8B-Instruct-learned-L16s0.pt"},
+    "sw": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
+    "tr": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
+    "fa": {"method": "gate", "layers": [16, 18, 20], "strength": 1, "away": {"prs": 0.5}},
+    "cs": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "vi": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "th": {"method": "gate", "layers": [20], "strength": 1},
+    "el": {"method": "gate", "layers": [20], "strength": 1},
+    "no": {"method": "gate", "layers": [20], "strength": 1, "away": {"da": 1}}
+  }
+}

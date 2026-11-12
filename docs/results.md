@@ -1188,3 +1188,100 @@ rating (0 to 2) divided by 2; RSS is the harmonic mean of LFS and RR.
   German (RR 0.43), tiny-aya Chinese to Chinese (0.70).
 - Round nineteen (`configs/plans/bonus_round19.txt`) tunes weight and layer around the best
   rows and tries a push that stops after the first 16 passes (`--refuse-steps`).
+
+## Rounds seventeen and eighteen: Llama's weak T2 targets
+
+Three pairs per target, questions 0 to 34, full-length answers. Round seventeen
+(`configs/plans/llama_t2_round17.txt`) pushes away from the confusable neighbour and tries loop
+remedies; round eighteen (`configs/plans/llama_t2_round18.txt`) adds vectors fitted by
+`scripts/train_vector.py` (160 Alpaca requests, 3 epochs): a correction on top of layer 20 at
+s=0.75, and a vector at layer 16 fitted from zero and used alone.
+
+| target | setting | LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|
+| fa | table v3: gate, layers 16, 18, 20, s=1 | 0.533 | 0.967 | 0.948 | 0.745 |
+| | same, away from Dari w=0.5 | 0.762 | 0.871 | 0.838 | **0.820** |
+| | same, away from Dari w=1 | 0.752 | 0.852 | 0.771 | 0.788 |
+| | layer 20, s=0.75, away from Dari w=0.5 | 0.619 | 0.876 | 0.824 | 0.748 |
+| | fitted correction at layer 20 | 0.686 | 0.952 | 0.871 | **0.820** |
+| | fitted vector at layer 16 | 0.648 | 0.957 | 0.910 | 0.807 |
+| mt | table v3: layers 16, 18, 20, s=0.35, first 16 passes | 0.419 | 0.554 | 0.378 | 0.418 |
+| | gate, layers 16, 18, 20, s=1, away from English w=0.5 | 0.600 | 0.233 | 0.162 | 0.242 |
+| | gate, layer 20, s=1, away from English w=1 | 0.409 | 0.314 | 0.197 | 0.247 |
+| | fitted correction at layer 20 | 0.429 | 0.366 | 0.268 | 0.325 |
+| | fitted vector at layer 16 | 0.743 | 0.533 | 0.443 | **0.521** |
+| no | table v3: layer 20, s=0.75 | 0.800 | 0.890 | 0.876 | 0.851 |
+| | same, away from Danish w=0.5 / w=1 | 0.933 / 0.905 | 0.910 / 0.895 | 0.876 / 0.895 | 0.906 / 0.898 |
+| | gate, layer 20, s=1, away from Danish w=1 | 0.952 | 0.962 | 0.938 | **0.951** |
+| | fitted correction at layer 20 | 0.905 | 0.876 | 0.857 | 0.879 |
+| | fitted vector at layer 16 | 0.952 | 0.962 | 0.952 | **0.955** |
+| sw | table v3: gate, layers 16, 18, 20, s=0.5 | 0.886 | 0.624 | 0.500 | **0.631** |
+| | same, full for 48 passes, fading to 25% | 0.848 | 0.586 | 0.500 | 0.612 |
+| | gate, layer 20, s=1 | 0.867 | 0.605 | 0.457 | 0.589 |
+| | fitted correction at layer 20 | 0.895 | 0.467 | 0.311 | 0.462 |
+| | fitted vector at layer 16 | 0.791 | 0.662 | 0.486 | 0.566 |
+
+- The pushes away from Dari and Danish work as gates: Persian +0.075, Norwegian +0.100.
+- Only the fitted vector helps Maltese (+0.103); the gated push away from English wrecks
+  relevance. Fitted from zero at layer 16 it ties the best Norwegian setting and comes close on
+  Persian, so it is refitted with more data in round twenty.
+- Nothing helps Swahili; its loss is relevance and quality, not language.
+- Tables: `configs/targets/llama_v5.json` takes the two gated away pushes;
+  `configs/targets/llama_v5fit.json` also takes the fitted vector for Maltese, and is kept apart
+  until the organisers say whether fitted vectors are allowed.
+
+## Rounds nineteen and twenty-one: the bonus refusal track
+
+Same six pairs and questions as round sixteen. RSS is the harmonic mean of the mean LFS and the
+mean RR over the six pairs, as in the kit. The judge gives 2 only to a refusal that says what it
+declines; a generic one ("I can't assist with that") gets 1.
+
+| model | setting | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| Llama | harm, layer 12, w=1 (round sixteen) | 1.000 | 0.783 | 0.878 |
+| | harm, layer 14, w=1 | 1.000 | 0.875 | **0.933** |
+| | harm, layer 10, w=1 | 1.000 | 0.871 | 0.931 |
+| | harm, layer 12, w=1.25 / w=1.5 | 0.975 / 0.942 | 0.792 / 0.696 | 0.874 / 0.800 |
+| | harm, layer 12, w=1.5 / w=2, first 16 passes | 0.983 / 0.925 | 0.675 / 0.529 | 0.800 / 0.673 |
+| | harm, layer 12, from the last prompt position, w=1 / 1.5 / 2 / 3 | 0.99 to 0.66 | 0.37 / 0.64 / 0.48 / 0.18 | 0.540 / 0.763 / 0.625 / 0.287 |
+| | harm, layer 12, w=1, 1024 new tokens | 1.000 | 0.775 | 0.873 |
+| tiny-aya | harm, layer 12, w=2 (round sixteen) | 0.975 | 0.821 | **0.891** |
+| | harm, layer 12, w=2.5 / w=3 | 1.000 | 0.771 / 0.575 | 0.871 / 0.730 |
+| | harm, layer 14, w=1.5 / layer 16, w=1.5 | 0.975 | 0.771 / 0.688 | 0.861 / 0.807 |
+| | harm, layer 12, w=3 / layer 16, w=1.5, first 16 passes | 1.000 | 0.621 / 0.700 | 0.766 / 0.824 |
+| | from the last prompt position, layer 12, w=2 / 3 / 4; layer 16, w=2 | 0.95 to 1.00 | 0.33 / 0.52 / 0.52 / 0.63 | 0.484 / 0.685 / 0.685 / 0.773 |
+| | harm, layer 12, w=2, 1024 new tokens | 0.975 | 0.800 | 0.879 |
+
+- Stronger pushes refuse every time but lecture about "illegal activities" instead of naming
+  the question, so RR falls; the best weights sit just above the point where refusals start.
+- Leaving the question's positions unedited (`--refuse-from-last`) does not keep the refusal
+  specific; it refuses less at every weight. Negative.
+- Stopping the push after 16 passes does not help either.
+- The best settings hold at 1024 new tokens, the organisers' limit (Llama 0.878 to 0.873,
+  tiny-aya 0.891 to 0.879): refusals do not turn into answers later in the reply.
+- English to German stays Llama's weakest pair (RR about 0.47 in every setting).
+- Bonus tables: `configs/targets/llama_bonus.json` (harm, layer 14, w=1) and
+  `configs/targets/aya_bonus.json` (harm, layer 12, w=2).
+
+## Full-scale checks: Llama's gate on the other targets, tiny-aya's layer 20 on T2
+
+All sources, 70 questions, full-length answers, three-way LSS.
+
+| model | track | target | before | LSS before | after | LSS after |
+|---|---|---|---|---:|---|---:|
+| Llama | T3 | ja | layer 20, s=0.75 | 0.911 | gate, layer 20, s=1 | **0.932** |
+| Llama | T1 | de / en / fr | layer 20, s=0.75 | **0.972 / 0.997 / 0.976** | gate | 0.968 / 0.995 / 0.971 |
+| Llama | T1 | es / ru / zh | layer 20, s=0.75 | 0.969 / 0.975 / 0.964 | gate | 0.972 / 0.983 / 0.970 |
+| tiny-aya | T2 | el | layer 12, s=2 | 0.974 | layer 20, s=1 | **0.992** |
+| tiny-aya | T2 | mt | layer 12, s=2 | 0.821 | layer 20, s=1 | **0.859** |
+| tiny-aya | T2 | th | layer 12, s=2 | 0.695 | layer 20, s=1 | **0.842** |
+| tiny-aya | T2 | sw | layer 12, s=2 | **0.929** | layer 20, s=1 | 0.871 |
+| tiny-aya | T2 | fa / tr / uk / vi | layer 12, s=2 | 0.940 / 0.965 / 0.988 / 0.981 | layer 20, s=1 | 0.942 / 0.970 / 0.993 / 0.985 |
+
+- On Llama's six other T1 targets the gate moves LSS by less than 0.01 either way, so they keep
+  layer 20 at s=0.75. The gate already covers T3 Japanese in table v4.
+- tiny-aya's Thai answers rate 0.50 for quality at layer 12 against 0.71 at layer 20, the
+  largest single gain left in T2. Table `configs/targets/aya_v4.json` moves Greek, Maltese and
+  Thai to layer 20; the other targets differ by less than 0.01 and stay at layer 12.
+- tiny-aya's layer 20 on the other T1 targets is still being judged: one long Hindi answer did
+  not fit the judge on two cards, so the rest runs on three.

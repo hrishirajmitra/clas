@@ -1,0 +1,10 @@
+# Llama, round twenty: the fitted vector at layer 16, refitted with twice the requests (320) and
+# twice the epochs (6), for the four weak targets of round seventeen and three more (tr, el, th).
+# Round eighteen's fit (160 requests, 3 epochs) lifted Maltese from 0.418 to 0.521 and
+# Norwegian from 0.851 to 0.955 on these pairs, and its dev loss was still falling. The first
+# task is the refit; the reference task runs table llama_v5 on the three new targets' pairs (the
+# other four have round seventeen's rows). Questions 0 to 34, as in rounds seventeen and eighteen.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/learned-gen --tag r20
+
+--method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt --pairs ja:fa en:fa hi:fa ko:no es:no ja:no en:mt hi:mt ko:mt hi:sw ko:sw en:sw de:tr ja:tr zh:tr ko:el es:el ar:el zh:th fr:th ru:th
+--target-table configs/targets/llama_v5.json --pairs de:tr ja:tr zh:tr ko:el es:el ar:el zh:th fr:th ru:th

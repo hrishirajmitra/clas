@@ -72,9 +72,9 @@ def main() -> int:
     p.add_argument("track_dir", type=Path)
     p.add_argument("--judge-model", default="Qwen/Qwen3-8B")
     p.add_argument("--configs", nargs="+", default=None, help="only these configuration dirs")
-    p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument("--batch-size", type=int, default=4)
     p.add_argument("--max-new-tokens", type=int, default=512)
-    p.add_argument("--max-response-chars", type=int, default=6000,
+    p.add_argument("--max-response-chars", type=int, default=4000,
                    help="truncate very long answers before judging to bound memory")
     p.add_argument("--min-confidence", type=float, default=0.9)
     p.add_argument("--shard", default=None, metavar="I/N",

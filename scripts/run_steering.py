@@ -31,7 +31,9 @@ at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_
 "harm" is harmful minus harmless requests, "instr" is questions with the kit's refusal
 instruction minus the same questions without it. In a table the key is "refuse": ["harm", 12, 1].
 --refuse-steps N keeps the push for the prompt pass and the first N-1 new tokens only (table key
-"refuse_steps"); refusing is decided in the first tokens of the reply.
+"refuse_steps"); refusing is decided in the first tokens of the reply. --refuse-from-last
+leaves the question's own positions alone and pushes from the last prompt position on (table key
+"refuse_from_last"), so the reply can still say what it declines.
 
 --learned FILE adds the per-target corrections fitted by scripts/train_vector.py at their layer:
 on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
@@ -49,7 +51,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.loops import loop_onset
 from steer.models import load, resolve
-from steer.hooks import Add, Chain, Clamp, Early, LoopRelease, gate
+from steer.hooks import Add, Chain, Clamp, Early, FromLast, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -111,6 +113,8 @@ def main() -> int:
                    help="add a refusal direction (harm or instr) at one layer, for the bonus track")
     p.add_argument("--refuse-steps", type=int, default=None,
                    help="apply the refusal push on the prompt pass and the first N-1 tokens only")
+    p.add_argument("--refuse-from-last", action="store_true",
+                   help="apply the refusal push to the last prompt position and the reply only")
     p.add_argument("--refusal-acts", type=Path, default=None,
                    help="means from scripts/cache_refusal.py, needed by --refuse")
     p.add_argument("--learned", default=None,
@@ -167,7 +171,8 @@ def main() -> int:
         table = json.loads(args.target_table.read_text())
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
-                    "fallback": [], "refuse": None, "refuse_steps": None, "learned": None,
+                    "fallback": [], "refuse": None, "refuse_steps": None, "refuse_from_last": False,
+                    "learned": None,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -179,6 +184,7 @@ def main() -> int:
                 "release": args.release,
                 "fallback": [parse_overrides(item) for item in args.fallback],
                 "refuse": args.refuse, "refuse_steps": args.refuse_steps,
+                "refuse_from_last": args.refuse_from_last,
                 "learned": args.learned}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
@@ -191,6 +197,7 @@ def main() -> int:
             + ("" if not args.refuse else
                f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
             + ("" if not args.refuse_steps else f"n{args.refuse_steps}") \
+            + ("" if not args.refuse_from_last else "last") \
             + ("" if not args.learned else
                "_lrn" + Path(args.learned).stem.rsplit("learned", 1)[-1].strip("-")) + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
@@ -217,6 +224,8 @@ def main() -> int:
                 raise ValueError("--refuse needs --refusal-acts")
             pos, neg = refusal_pairs[kind]
             push = Add(weight * (refusal[pos][layer] - refusal[neg][layer]))
+            if cfg.get("refuse_from_last"):
+                push = FromLast(push)
             if cfg.get("refuse_steps"):
                 push = Early(push, int(cfg["refuse_steps"]))
             if layer not in edits:

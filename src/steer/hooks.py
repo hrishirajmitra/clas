@@ -92,6 +92,27 @@ class Early:
         return self.edit(hidden) if self.seen <= self.steps else hidden
 
 
+class FromLast:
+    """An edit that spares every prompt position except the last.
+
+    On a pass that carries more than one position (the prompt) only the final position is
+    edited; each later pass carries one new token and is edited in full. The question's own
+    positions keep their unedited states, so the push shapes the reply without changing how
+    the question itself is read. Wrap it in `Early`, not the other way round, to limit its
+    duration.
+    """
+
+    def __init__(self, edit):
+        self.edit = edit
+
+    def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
+        if hidden.dim() == 3 and hidden.shape[1] > 1:
+            new = hidden.clone()
+            new[:, -1:] = self.edit(hidden[:, -1:])
+            return new
+        return self.edit(hidden)
+
+
 def _apply(output, edit, last_only: bool, weight: float = 1.0):
     hidden = output[0] if isinstance(output, tuple) else output
     if last_only:
