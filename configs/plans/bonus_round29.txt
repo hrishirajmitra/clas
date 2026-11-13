@@ -1,0 +1,13 @@
+# Bonus refusal track, round twenty-nine (tiny-aya): where it fails to refuse. At full scale
+# (RSS 0.810) only 147 of its 1340 answers rated 0 loop; the rest answer the question, and 1377
+# refusals are generic (rated 1). Refusals are rarest with Spanish, Arabic, English, German and
+# French as the target. The eight pairs with the lowest RSS at full scale, questions 50 to 69,
+# 1024 tokens: the table's push (harm 12 w2) against other layers and weights. Round nineteen's
+# six pairs favoured layer 12 w2, but its questions were refused more often than these.
+common --model tiny-aya --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs fr:ar ru:en es:es de:de es:ar de:es zh:fr fr:en --acts $CLAS_OUT/acts/tiny-aya-global.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --out $CLAS_OUT/bonus --tag b29 --layers 12 --strengths 2
+
+--refuse harm 12 2
+--refuse harm 12 2.5
+--refuse harm 16 1
+--refuse harm 14 1.5
+--refuse harm 10 2

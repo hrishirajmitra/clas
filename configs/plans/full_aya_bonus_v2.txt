@@ -1,0 +1,13 @@
+# Full-scale check of round twenty-nine's refusal push for tiny-aya: table aya_bonus_v2 moves the
+# push to layer 16 w1 (0.830 against 0.622 for harm 12 w2 on the eight weakest pairs, level on
+# round sixteen's six). Whole bonus track, 100 pairs, 70 questions, 1024 tokens (tasks 0 to 4).
+# Then the variant with fallbacks, aya_bonus_v2fb (round twenty-seven's chain: the language edit
+# at layer 20 s=1, then an edit fading after 32 passes), reusing those answers (task 5).
+common --model tiny-aya --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --out $CLAS_OUT/bonus-full
+
+--target-table configs/targets/aya_bonus_v2.json --shard 0/5
+--target-table configs/targets/aya_bonus_v2.json --shard 1/5
+--target-table configs/targets/aya_bonus_v2.json --shard 2/5
+--target-table configs/targets/aya_bonus_v2.json --shard 3/5
+--target-table configs/targets/aya_bonus_v2.json --shard 4/5
+--target-table configs/targets/aya_bonus_v2fb.json --reuse $CLAS_OUT/bonus-full/tiny-aya-global/bonus/table-aya_bonus_v2

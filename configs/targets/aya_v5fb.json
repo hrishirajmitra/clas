@@ -1,0 +1,14 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2, "fallback": [{"strength": 1.5}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+  "targets": {
+    "ru": {"layers": [20], "strength": 1, "away": {"uk": 1}, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "ja": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "ko": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "zh": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "el": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "mt": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "th": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "cs": {"away": {"sk": 0.5}},
+    "no": {"away": {"da": 1}}
+  }
+}

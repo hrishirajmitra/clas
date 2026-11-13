@@ -1,0 +1,14 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2},
+  "targets": {
+    "ru": {"layers": [20], "strength": 1, "away": {"uk": 1}},
+    "ja": {"layers": [20], "strength": 1},
+    "ko": {"layers": [20], "strength": 1},
+    "zh": {"layers": [20], "strength": 1},
+    "el": {"layers": [20], "strength": 1},
+    "mt": {"layers": [20], "strength": 1},
+    "th": {"layers": [20], "strength": 1},
+    "cs": {"away": {"sk": 0.5}},
+    "no": {"away": {"da": 1}}
+  }
+}

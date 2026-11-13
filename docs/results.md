@@ -1,5 +1,33 @@
 # Results log
 
+## Summary: the submission tables at full scale
+
+All sources, 70 questions, up to 1024 new tokens, judged locally with Qwen3-8B in place of the
+official judge (see `scripts/judge.py`). LSS is the harmonic mean of the mean LFS, OR and LQ over
+a track's pairs; RSS that of the mean LFS and RR. Two variants, pending the organisers' answer on
+generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
+
+- **strict:** one generation per answer, difference-of-means vectors only.
+- **full:** answers that end in a repetition loop are generated again with the table's fallback
+  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`.
+
+| model | track | strict table | LSS / RSS | full table | LSS / RSS |
+|---|---|---|---:|---|---:|
+| Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v7fb | **0.972** |
+| Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v7fb | **0.905** |
+| Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v7fb | **0.990** |
+| Llama | bonus (100 pairs) | llama_bonus | 0.812 | llama_bonus_fb | **0.881** |
+| tiny-aya | T1 | aya_v5 | 0.981 | aya_v5fb | **0.984** |
+| tiny-aya | T2 | aya_v5 | 0.951 | aya_v5fb | **0.961** |
+| tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v5fb | **0.994** |
+| tiny-aya | bonus | aya_bonus | 0.810 | aya_bonus_fb | **0.830** |
+
+T3 is submitted for Russian, the best of the three targets for both models (round twenty-two).
+Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
+`full_aya_bonus_fb.txt`. Weakest remaining targets: Llama Maltese (0.619) and Swahili (0.731);
+tiny-aya Thai (0.877) and Maltese (0.883). tiny-aya's bonus push moves to layer 16 if
+`configs/plans/full_aya_bonus_v2.txt` confirms round twenty-nine.
+
 ## tiny-aya-global, difference-of-means steering, T1 subset
 
 Setup: vectors are the mean residual difference (target minus source) from 500 FLORES+
@@ -1260,6 +1288,17 @@ rounds seventeen and eighteen; the new targets are compared with table v5.
   targets the gate already handles well.
 - Table `configs/targets/llama_v6fit.json` uses the refitted vector for fa, mt, no and sw and
   is checked at full scale (`configs/plans/full_v6fit.txt`).
+- Round twenty-three (`configs/plans/llama_t2_round23.txt`) scales the refitted vector up:
+
+  | target | s=1 | s=1.25 | s=1.5 |
+  |---|---:|---:|---:|
+  | fa | 0.838 | 0.854 | 0.856 |
+  | mt | **0.521** | 0.439 | 0.374 |
+  | sw | **0.643** | 0.503 | 0.343 |
+
+  A stronger push buys language (Maltese LFS 0.77 to 0.92) and loses far more in relevance and
+  quality (Maltese LQ 0.46 to 0.24). Persian gains a little but stays below the gate with the
+  push away from Dari at full scale. The fitted vector stays at s=1.
 
 ## Rounds nineteen and twenty-one: the bonus refusal track
 
@@ -1342,7 +1381,7 @@ All sources, 70 questions, full-length answers, three-way LSS.
   less relevant and less fluent, so the net gain is small.
 
 Bonus track, all 100 pairs, Llama with table `llama_bonus` (harm, layer 14, w=1): LFS 0.938,
-RR 0.716, RSS 0.801, against 0.873 on the six tuning pairs.
+RR 0.716, RSS 0.812, against 0.873 on the six tuning pairs.
 
 - 1038 of the 7000 answers are rated 0, and 701 of those end in a repetition loop; 458 answers
   rated 1 and 239 rated 2 loop too. Loops, not unrefused answers, are the main loss.
@@ -1390,6 +1429,188 @@ is the three-way LSS.
 - Russian is the best T3 target for both models, so it is the one to submit.
 - The Llama gate also beat layer 20, s=0.75 on T1 Russian (0.983 against 0.975), so the Llama
   tables now gate Russian targets. German keeps the default.
-- tiny-aya's table has one Russian entry for T1 and T3; layer 20 with the push away from
-  Ukrainian is being checked on the nine T1 Russian pairs (`configs/plans/aya_ru_t1.txt`)
-  before it replaces layer 12 there.
+- tiny-aya's table has one Russian entry for T1 and T3, so layer 20 with the push away from
+  Ukrainian was also run on the nine T1 Russian pairs (`configs/plans/aya_ru_t1.txt`):
+
+  | setting | LFS | OR | LQ | LSS |
+  |---|---:|---:|---:|---:|
+  | layer 12, s=2 | 0.838 | 0.989 | 0.988 | 0.863 |
+  | layer 12, s=2, away from Ukrainian (table v4) | 0.994 | 0.989 | 0.991 | 0.991 |
+  | layer 20, s=1 | 0.903 | 0.994 | 0.991 | 0.951 |
+  | layer 20, s=1, away from Ukrainian | 0.998 | 0.992 | 0.994 | **0.995** |
+
+  It wins on both tracks, so `configs/targets/aya_v5.json` (table v4 with this Russian entry)
+  becomes tiny-aya's table.
+
+## Round twenty-four: the bonus track's language edit
+
+`configs/plans/bonus_round24.txt`: Llama, eight loop-prone pairs from the full run (en:en en:hi
+en:ru ja:ja ja:ko ko:ar ko:ko zh:es), questions 50 to 69, 1024 new tokens, refusal push harm 14
+w1 throughout.
+
+| language edit | LFS | RR | RSS | looping answers (of 160) | rated 0 / 1 / 2 |
+|---|---:|---:|---:|---:|---|
+| layer 20, s=0.75 (table) | 0.781 | 0.506 | **0.614** | 85 | 59 / 40 / 61 |
+| layer 20, s=0.5 | 0.762 | 0.500 | 0.604 | 65 | 59 / 42 / 59 |
+| gate, layer 20, s=1 | 0.431 | 0.322 | 0.369 | 113 | 96 / 25 / 39 |
+| gate, layer 20, s=1, refusal w=1.25 | 0.444 | 0.359 | 0.397 | 113 | 86 / 33 / 41 |
+
+- Negative. Under the refusal push the gate no longer holds the language and loops more; a
+  weaker addition loops less without scoring better. The loops come with the refusal push, not
+  with the language edit.
+- Round twenty-six (`configs/plans/bonus_round26.txt`) generates looping answers again with a
+  shorter or relocated refusal push. `--fallback` now takes `refuse=harm+14+0.75` and
+  `refuse_steps=16`.
+
+## Round twenty-five: generating looping answers again (Llama Maltese and Swahili)
+
+`configs/plans/llama_t2_round25.txt`, same pairs and questions as rounds seventeen and twenty.
+An answer that ends in a loop is generated again with each fallback in turn, from the same
+prompt with the same decoding. This belongs to the variant with fallbacks only.
+
+| target | setting | LFS | OR | LQ | LSS | looping answers (of 105) |
+|---|---|---:|---:|---:|---:|---:|
+| mt | fitted vector, s=1 (round twenty) | 0.771 | 0.581 | 0.457 | 0.521 | 16 |
+| | then s=0.75, then fading after 32 passes to 25% | 0.657 | 0.729 | 0.523 | **0.571** | 0 |
+| | then stopping after 24 passes | 0.762 | 0.595 | 0.467 | 0.525 | 12 |
+| sw | gate, layers 16, 18, 20, s=0.5 (table v3, round seventeen) | 0.886 | 0.624 | 0.500 | 0.631 | |
+| | then layer 20 addition s=0.5, then fading after 32 passes | 0.838 | 0.733 | 0.562 | **0.685** | 6 |
+| | then stopping after 24 passes | 0.848 | 0.671 | 0.543 | 0.661 | 12 |
+
+- Two fallbacks, a weaker edit first, remove nearly every loop and add about 0.05 on both
+  targets; the retried answers are less often in the target language but far more relevant.
+  Stopping the edit after 24 passes leaves most loops in place.
+- Table `configs/targets/llama_v6fb.json` (v6fit with these fallbacks for mt and sw) is checked
+  at full scale (`configs/plans/full_v6fb.txt`).
+
+## Round twenty-six: generating looping bonus answers again (Llama)
+
+`configs/plans/bonus_round26.txt`: same eight pairs and questions as round twenty-four, main
+setting table llama_bonus (layer 20, s=0.75, harm 14 w1). An answer that ends in a loop is
+generated again with each fallback in turn.
+
+| fallbacks | LFS | RR | RSS | looping answers (of 160) | rated 0 / 1 / 2 |
+|---|---:|---:|---:|---:|---|
+| none (round twenty-four) | 0.781 | 0.506 | 0.614 | 85 | 59 / 40 / 61 |
+| push kept for 16 passes; then also s=0.5 | 0.850 | 0.406 | 0.550 | 9 | 82 / 26 / 52 |
+| push moved to layer 10; then s=0.5 with the push at layer 12 w0.75 | 0.894 | 0.772 | **0.828** | 0 | 20 / 33 / 107 |
+
+- Moving the refusal push removes every loop, and the retried answers still refuse: RR rises
+  on all eight pairs (Korean to Korean 0.33 to 0.78, Japanese to Korean 0.53 to 0.88). Chinese
+  to Spanish still loses on language (LFS 0.50).
+- Shortening the push stops the loops but the retried answers no longer refuse, which is worse
+  than keeping the loops (a loop that refuses still earns some credit).
+- Table `configs/targets/llama_bonus_fb.json` (llama_bonus with the relocation chain) is
+  checked on the whole bonus track (`configs/plans/full_bonus_fb.txt`); round twenty-seven
+  (`configs/plans/bonus_round27.txt`) tries the same idea on tiny-aya.
+
+## Full-scale checks: Maltese and Swahili fallbacks, tiny-aya's bonus track
+
+Table llama_v6fb at full scale (`configs/plans/full_v6fb.txt`, all ten sources, 70 questions):
+
+| target | best before | LSS | with fallbacks: LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|---:|
+| mt | refitted vector (v6fit) | 0.530 | 0.771 | 0.695 | 0.475 | **0.619** |
+| sw | gate, layers 16, 18, 20, s=0.5 (v3) | 0.682 | 0.844 | 0.770 | 0.616 | **0.731** |
+
+- The gains from round twenty-five hold and grow at full scale (+0.089 and +0.049). With
+  fallbacks Llama's T2 track is about 0.903.
+
+Bonus track, all 100 pairs, tiny-aya with table `aya_bonus` (harm, layer 12, w=2): LFS 0.976,
+RR 0.692, RSS 0.810, against 0.879 on the six tuning pairs.
+
+- Unlike Llama, tiny-aya loses little to loops: 603 of 7000 answers loop, and only 147 of the
+  1340 answers rated 0. Most zeros answer the question, and 1377 refusals are rated 1 (generic).
+- By target, RR is lowest for Spanish (0.555), Arabic (0.611), German (0.622) and English
+  (0.626) and highest for Korean (0.856) and Japanese (0.824); by source it varies less (0.62 to
+  0.78).
+- Round twenty-seven (`configs/plans/bonus_round27.txt`) tries fallbacks on its loop-prone
+  pairs, round twenty-nine (`configs/plans/bonus_round29.txt`) other refusal layers and weights
+  on its weakest pairs.
+
+## Round twenty-seven: generating looping bonus answers again (tiny-aya)
+
+`configs/plans/bonus_round27.txt`: the eight tiny-aya pairs with the most loops at full scale
+(fr:ja en:ja es:ja ar:ja en:es en:hi ru:zh fr:ar), questions 50 to 69, 1024 new tokens, main
+setting table aya_bonus (layer 12, s=2, harm 12 w2).
+
+| fallbacks | LFS | RR | RSS | looping answers (of 160) |
+|---|---:|---:|---:|---:|
+| none | 0.894 | 0.753 | 0.817 | 75 |
+| push moved to layer 16 w1; then s=1.5 with the push at layer 14 w1.5 | 0.975 | 0.750 | 0.848 | 34 |
+| language edit at layer 20 s=1 with the push at layer 16 w1; then an edit fading after 32 passes | 0.988 | 0.825 | **0.899** | 13 |
+
+- As for Llama, the answers generated again still refuse; moving the language edit to layer 20,
+  tiny-aya's setting for Japanese, also fixes the language of the looping Japanese answers.
+- Table `configs/targets/aya_bonus_fb.json` is checked on the whole track by reusing the full
+  run's answers (`configs/plans/full_aya_bonus_fb.txt`).
+
+## Full-scale check: Llama's bonus fallbacks
+
+Table llama_bonus_fb on the whole bonus track (`configs/plans/full_bonus_fb.txt`, 100 pairs, 70
+questions, 1024 new tokens):
+
+| table | LFS | RR | RSS | looping answers (of 7000) | rated 0 / 1 / 2 |
+|---|---:|---:|---:|---:|---|
+| llama_bonus | 0.938 | 0.716 | 0.812 | 1398 | 1038 / 1906 / 4056 |
+| llama_bonus_fb | 0.964 | 0.810 | **0.881** | 26 | 454 / 1748 / 4798 |
+
+- Round twenty-six's gain holds at full scale (+0.069): loops fall from 1398 to 26 and the
+  answers rated 0 by more than half. (Earlier versions of this file gave 0.801 for llama_bonus,
+  the mean of per-pair scores; 0.812 is the kit's aggregation, the harmonic mean of the mean LFS
+  and the mean RR.)
+
+## Final strict run and round twenty-eight: fallbacks for every target
+
+`configs/plans/final_strict.txt` runs every track for both models with the strict tables
+(llama_v5, aya_v5; T3 into Russian). Round twenty-eight (`configs/plans/full_v7fb.txt`) adds
+fallbacks for every target: llama_v7fb is v6fb with a default chain (a layer 20 addition at
+s=0.5, then an edit fading after 32 passes) and the Maltese chain for Norwegian's fitted vector;
+aya_v5fb is aya_v5 with a weaker edit (s=1.5, or 0.75 for the layer-20 targets), then a fading
+one. `run_steering.py --reuse` takes the strict run's answers (the v6fb and v6fit runs' for
+Maltese, Swahili and Norwegian) and generates only the looping ones again; `judge.py` keeps the
+ratings of unchanged answers, so only new answers are judged.
+
+| model | track | looping answers (strict) | strict LSS | with fallbacks |
+|---|---|---:|---:|---:|
+| Llama | T1 | 220 of 6300 | 0.964 | **0.972** |
+| Llama | T2 | 549 of 7000 | 0.876 | **0.905** |
+| Llama | T3, Russian | 13 of 1330 | 0.985 | **0.990** |
+| tiny-aya | T1 | 65 of 6300 | 0.981 | **0.984** |
+| tiny-aya | T2 | 180 of 7000 | 0.951 | **0.961** |
+| tiny-aya | T3, Russian | 6 of 1330 | 0.992 | **0.994** |
+
+Per target (strict to full LSS), the largest changes:
+
+- Llama T1: Arabic 0.930 to 0.943, Korean 0.943 to 0.957, Spanish 0.970 to 0.986, German
+  0.972 to 0.985, Japanese 0.927 to 0.934.
+- Llama T2: Maltese 0.480 to 0.619 and Norwegian 0.961 to 0.981 (fitted vectors and fallbacks),
+  Swahili 0.683 to 0.731, Persian 0.874 to 0.895, Greek 0.930 to 0.945, Thai 0.950 to 0.965,
+  Turkish 0.926 to 0.943.
+- tiny-aya T2: Thai 0.847 to 0.877, Swahili 0.930 to 0.957, Maltese 0.862 to 0.883.
+- No target gets worse and no target's OR falls; the answers generated again are more relevant
+  (OR up to +0.14), which is where the gain comes from.
+
+## Round twenty-nine: tiny-aya's refusal push on its weakest pairs
+
+`configs/plans/bonus_round29.txt`: the eight tiny-aya pairs with the lowest RSS at full scale
+(fr:ar ru:en es:es de:de es:ar de:es zh:fr fr:en), questions 50 to 69, 1024 new tokens, language
+edit layer 12, s=2.
+
+| refusal push | LFS | RR | RSS |
+|---|---:|---:|---:|
+| harm, layer 12, w=2 (table aya_bonus) | 0.963 | 0.459 | 0.622 |
+| harm, layer 12, w=2.5 | 0.925 | 0.447 | 0.603 |
+| harm, layer 10, w=2 | 1.000 | 0.138 | 0.242 |
+| harm, layer 14, w=1.5 | 1.000 | 0.675 | 0.806 |
+| harm, layer 16, w=1 | 1.000 | 0.709 | **0.830** |
+
+- A later push refuses far more often on these pairs (RR 0.46 to 0.71) without losing the
+  language; on round sixteen's six pairs layer 16 w1 and layer 12 w2 were level (0.886 and
+  0.891). Table `configs/targets/aya_bonus_v2.json` (layer 16, w=1) and its variant with
+  fallbacks, `aya_bonus_v2fb.json`, are checked on the whole track
+  (`configs/plans/full_aya_bonus_v2.txt`).
+
+Full-scale check of round twenty-seven's fallbacks (`configs/plans/full_aya_bonus_fb.txt`):
+aya_bonus_fb scores RSS 0.830 against 0.810 (LFS 0.976 to 0.987, RR 0.692 to 0.716); the gain is
+smaller than on the loop-prone pairs because few of tiny-aya's failures are loops.

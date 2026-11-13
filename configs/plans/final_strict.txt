@@ -1,0 +1,38 @@
+# Final full-scale run, strict variant (no answers generated again, no fitted vectors): every
+# track for both models with the submission tables, Llama llama_v5 and tiny-aya aya_v5, T3 with
+# Russian as the target (the pick for both models). All sources, 70 questions, up to 1024 new
+# tokens, into $CLAS_OUT/final, for the summary table. The bonus track's strict numbers come
+# from the full runs of llama_bonus and aya_bonus. Tasks 0 to 17 are Llama (two cards), 18 to 26
+# tiny-aya (one card).
+common --model llama --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --target-table configs/targets/llama_v5.json --out $CLAS_OUT/final
+
+--track t1 --shard 0/8
+--track t1 --shard 1/8
+--track t1 --shard 2/8
+--track t1 --shard 3/8
+--track t1 --shard 4/8
+--track t1 --shard 5/8
+--track t1 --shard 6/8
+--track t1 --shard 7/8
+--track t2 --shard 0/8
+--track t2 --shard 1/8
+--track t2 --shard 2/8
+--track t2 --shard 3/8
+--track t2 --shard 4/8
+--track t2 --shard 5/8
+--track t2 --shard 6/8
+--track t2 --shard 7/8
+--track t3 --t3-target ru --shard 0/2
+--track t3 --t3-target ru --shard 1/2
+
+common --model tiny-aya --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --target-table configs/targets/aya_v5.json --out $CLAS_OUT/final
+
+--track t1 --shard 0/4
+--track t1 --shard 1/4
+--track t1 --shard 2/4
+--track t1 --shard 3/4
+--track t2 --shard 0/4
+--track t2 --shard 1/4
+--track t2 --shard 2/4
+--track t2 --shard 3/4
+--track t3 --t3-target ru

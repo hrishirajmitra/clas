@@ -8,7 +8,7 @@
 set -euo pipefail
 name=$1
 llama=${2:-configs/targets/llama_v5.json}
-aya=${3:-configs/targets/aya_v4.json}
+aya=${3:-configs/targets/aya_v5.json}
 llama_bonus=${4:-configs/targets/llama_bonus.json}
 aya_bonus=${5:-configs/targets/aya_bonus.json}
 acts=${CLAS_OUT:?set CLAS_OUT}/acts
@@ -48,13 +48,14 @@ EOF
 cat > "$root/run_track.sh" <<'EOF'
 #!/bin/bash
 # Generate one track's answers with the steering settings of this submission.
-# Usage: ./run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ja|ru|de]
+# Usage: ./run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ru|de|ja]
+# T3 defaults to Russian, the target this submission picks (the best of the three for both models).
 # <data-dir> holds the questions as the starter kit lays them out (<data-dir>/validation/...).
 # Answers are written as <out-dir>/<model>/<track>/<setting>/<src>_to_<tgt>.json, in the kit's
 # format. No instruction is added to any prompt; generation is greedy, up to 1024 new tokens.
 set -euo pipefail
 cd "$(dirname "$0")"
-model=$1; track=$2; data=$3; out=$4; t3=${5:-ja}
+model=$1; track=$2; data=$3; out=$4; t3=${5:-ru}
 case $model in
   llama) m=Llama-3.1-8B-Instruct; means=vectors/$m-nobos.pt; extra=vectors/$m-nobos-neighbours.pt ;;
   tiny-aya) m=tiny-aya-global; means=vectors/$m.pt; extra=vectors/$m-neighbours.pt ;;

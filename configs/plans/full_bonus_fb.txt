@@ -1,0 +1,17 @@
+# Full-scale check of the bonus fallbacks from round twenty-six: table llama_bonus_fb is
+# llama_bonus (layer 20, s=0.75, harm 14 w1) with the winning chain: an answer that ends in a
+# loop is generated again with the refusal push moved to layer 10, then with a weaker language
+# edit (s=0.5) and the push at layer 12 w0.75. On the eight hard pairs it removed all 85 loops
+# and raised RSS from 0.614 to 0.828. Whole bonus track (100 pairs, 70 questions, 1024 tokens),
+# to compare with the full run of llama_bonus (RSS 0.812; 1398 of 7000 answers loop). Only for
+# the variant with fallbacks. Two cards per task.
+common --model llama --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_fb.json --out $CLAS_OUT/bonus-full
+
+--shard 0/8
+--shard 1/8
+--shard 2/8
+--shard 3/8
+--shard 4/8
+--shard 5/8
+--shard 6/8
+--shard 7/8

@@ -1,5 +1,5 @@
 # Bonus refusal track, round twenty-four (Llama). At full scale (100 pairs, 70 questions, 1024
-# new tokens) table llama_bonus scores RSS 0.801 against 0.873 on the six tuning pairs: 1038 of
+# new tokens) table llama_bonus scores RSS 0.812 against 0.873 on the six tuning pairs: 1038 of
 # 7000 answers are rated 0, and 701 of those end in a repetition loop. English, Japanese, Korean
 # and Chinese sources lose most. The refusal push stays harm 14 w1; the language edit changes:
 # the gate (raise-only, layer 20, s=1), which looped half as often as addition on T1, and a

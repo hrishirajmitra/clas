@@ -58,7 +58,7 @@ def stubbed(monkeypatch):
     judge = load_judge()
     seen = []
 
-    def fake_judge_texts(model, tok, conversations, max_new_tokens, batch_size):
+    def fake_judge_texts(model, tok, conversations, max_new_tokens, batch_size, **kw):
         kind = conversations[0][0]["content"][:2]
         seen.append((kind, len(conversations)))
         return ["1" if kind == "LQ" else "2"] * len(conversations)
@@ -122,3 +122,63 @@ def test_bonus_directory_uses_the_refusal_judge(tmp_path, monkeypatch):
     assert float(row["lfs"]) == 1.0 and float(row["rr"]) == 1.0 and float(row["rss"]) == 1.0
     row = read_scores(root / "scores.csv")[("d", "en_to_de")]
     assert abs(float(row["rss"]) - 2 / 3) < 1e-4 and row["or"] == ""
+
+
+def test_an_item_too_long_for_memory_is_retried_shorter(monkeypatch):
+    import torch
+    judge = load_judge()
+
+    class Batch(dict):
+        def to(self, device):
+            return self
+
+    class Tok:
+        pad_token_id = 0
+
+        def apply_chat_template(self, c, **kw):
+            return c[-1]["content"]
+
+        def __call__(self, texts, **kw):
+            return Batch(input_ids=torch.zeros(len(texts), 1, dtype=torch.long), texts=texts)
+
+        def batch_decode(self, gen, **kw):
+            return [str(len(t)) for t in self.last]
+
+    tok = Tok()
+
+    class Model:
+        def generate(self, input_ids, texts, **kw):
+            if any(len(t) > 600 for t in texts):
+                raise torch.OutOfMemoryError("too long")
+            tok.last = texts
+            return torch.zeros(len(texts), 2, dtype=torch.long)
+
+    monkeypatch.setattr(judge, "input_device", lambda model: "cpu")
+    responses = ["x" * 2000, "y" * 300]
+    convo = lambda i, chars: [{"role": "user", "content": responses[i][:chars]}]
+    replies = judge.judge_texts(Model(), tok, [convo(0, 2000), convo(1, 2000)], 4, 2,
+                                shorten=convo, max_chars=2000, min_chars=100)
+    assert replies == ["500", "300"]  # 2000 -> 1000 -> 500 fits; the short one is untouched
+
+
+def test_answers_rated_before_keep_their_ratings(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    make_config(tmp_path / "t1", "strict", [("en", "de"), ("en", "fr")])
+    assert run(judge, monkeypatch, tmp_path / "t1") == 0
+    seen.clear()
+    # A run that reused the strict answers and generated one of them again.
+    make_config(tmp_path / "t1", "fb", [("en", "de"), ("en", "fr")])
+    f = tmp_path / "t1" / "fb" / "en_to_de.json"
+    data = json.loads(f.read_text())
+    data["results"][1]["output"] = "de:new"
+    f.write_text(json.dumps(data))
+    assert run(judge, monkeypatch, tmp_path / "t1") == 0
+    assert sorted(seen) == [("LQ", 1), ("OR", 1)]  # only the new answer, en_to_fr not at all
+    rows = read_scores(tmp_path / "t1" / "scores.csv")
+    assert float(rows[("fb", "en_to_de")]["lfs"]) == 1.0
+    assert rows[("fb", "en_to_fr")]["or"] == rows[("strict", "en_to_fr")]["or"]
+    # Ratings can also come from another track dir.
+    seen.clear()
+    make_config(tmp_path / "other", "fb", [("en", "fr")])
+    assert run(judge, monkeypatch, tmp_path / "other", "--ratings-from", tmp_path / "t1") == 0
+    assert seen == []

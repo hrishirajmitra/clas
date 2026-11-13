@@ -1,0 +1,14 @@
+# Bonus refusal track, round twenty-six (Llama): generating looping answers again. Round
+# twenty-four showed that changing the language edit does not stop the loops (the gate loses
+# the language under the refusal push), so the main setting stays table llama_bonus (layer 20,
+# s=0.75, harm 14 w1) and an answer that loops is generated again with each fallback in turn:
+# the refusal push kept for the first 16 passes only, then also a weaker language edit; or the
+# push moved to layer 10 (0.931 in round nineteen), then weaker at layer 12. Same eight pairs and
+# questions 50 to 69 as round twenty-four (baseline RSS 0.614, 85 of 160 answers loop). Only for
+# the variant with fallbacks, pending the organisers' answer. Two cards per task.
+# The first run gave both lines the same name (it counted fallbacks only), so they wrote into
+# one directory; names now carry a digest of the fallback settings, and this is the rerun.
+common --model llama --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs en:en en:hi en:ru ja:ja ja:ko ko:ar ko:ko zh:es --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus --tag b26 --refuse harm 14 1 --layers 20 --strengths 0.75
+
+--fallback refuse_steps=16 strength=0.5,refuse_steps=16
+--fallback refuse=harm+10+1 strength=0.5,refuse=harm+12+0.75

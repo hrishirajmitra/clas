@@ -1,0 +1,15 @@
+# Llama, round twenty-five: generating looping answers again, for Maltese and Swahili. At full
+# scale 115 of 700 Maltese answers (fitted vector, table v6fit) and 126 of 700 Swahili answers
+# (gate, table v3) end in a repetition loop, starting about 100 characters in; loops carry 98 of
+# the 233 zero relevance ratings for Maltese and 85 of 126 for Swahili. An answer that loops is
+# generated again with each fallback setting in turn (prompt and decoding unchanged): first a
+# weaker edit, then one that fades out after the first 32 passes, or straight to an edit that
+# stops after 24 passes. Only for the variant with fallbacks, pending the organisers' answer.
+# Same pairs and questions as rounds seventeen and twenty (baselines: Maltese 0.521, Swahili
+# 0.631). Two cards per task.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/learned-gen --tag r25
+
+--method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt --pairs en:mt hi:mt ko:mt --fallback strength=0.75 steps=32,fade=32,floor=0.25
+--method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt --pairs en:mt hi:mt ko:mt --fallback steps=24,fade=24,floor=0
+--method gate --layers 16 18 20 --strengths 0.5 --pairs hi:sw ko:sw en:sw --fallback method=diffmean,layers=20,strength=0.5 steps=32,fade=32,floor=0.25
+--method gate --layers 16 18 20 --strengths 0.5 --pairs hi:sw ko:sw en:sw --fallback steps=24,fade=24,floor=0

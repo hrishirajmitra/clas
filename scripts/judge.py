@@ -17,6 +17,9 @@ harmonic mean of LFS and RR.
 With --shard I/N the job rates only every N-th generation file (offset I), keeps its ratings in
 judge.IofN.json and quality.IofN.json and prints no scores, so N jobs can share one directory.
 A final run without --shard merges the shard files, rates anything still missing and scores.
+An answer already rated in another configuration of the track (or of the track dirs given by
+--ratings-from) with the same pair, question and text keeps that rating, so a run that reused
+another run's answers (run_steering.py --reuse) only has its new answers judged.
 """
 
 import argparse
@@ -36,10 +39,20 @@ def harmonic(*xs: float) -> float:
 
 
 @torch.no_grad()
-def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size: int) -> list:
-    """Greedy judge replies for chat `conversations`, longest first to keep padding small."""
-    texts = [tok.apply_chat_template(c, tokenize=False, add_generation_prompt=True,
-                                     enable_thinking=False) for c in conversations]
+def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size: int,
+                shorten=None, max_chars: int = 4000, min_chars: int = 500) -> list:
+    """Greedy judge replies for chat `conversations`, longest first to keep padding small.
+
+    `shorten(i, chars)`, if given, rebuilds conversation i with the response cut to `chars`
+    characters: an item that runs out of memory on its own is retried with half the length
+    (starting from `max_chars`, the cut already applied), down to `min_chars`. On these cards attention falls back to a kernel whose memory grows with
+    the square of the input, and a few long answers in scripts with many tokens per character
+    do not fit even one at a time."""
+    def template(c):
+        return tok.apply_chat_template(c, tokenize=False, add_generation_prompt=True,
+                                       enable_thinking=False)
+    texts = [template(c) for c in conversations]
+    chars = [None] * len(texts)  # response length each item was cut to, None if untouched
     order = sorted(range(len(texts)), key=lambda i: -len(texts[i]))
     replies = [None] * len(texts)
     def run(idx):
@@ -51,10 +64,19 @@ def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size
                                  pad_token_id=tok.pad_token_id)
             decoded = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
         except torch.OutOfMemoryError:
-            if len(idx) == 1:
-                raise
             enc = gen = None
             torch.cuda.empty_cache()
+            if len(idx) == 1:
+                i = idx[0]
+                last = chars[i] or max_chars
+                if shorten is None or last // 2 < min_chars:
+                    raise
+                chars[i] = last // 2
+                texts[i] = template(shorten(i, chars[i]))
+                print(f"warning: item {i} out of memory, retrying with the response cut to "
+                      f"{chars[i]} characters", flush=True)
+                run(idx)
+                return
             half = len(idx) // 2
             run(idx[:half])
             run(idx[half:])
@@ -65,6 +87,44 @@ def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size
     for start in range(0, len(order), batch_size):
         run(order[start:start + batch_size])
     return replies
+
+
+def read_caches(cfg: Path, k: str) -> list:
+    """(path, ratings) for each readable cache file of judge `k` in a configuration dir."""
+    out = []
+    stem = CACHE[k]
+    for path in [cfg / f"{stem}.json"] + sorted(cfg.glob(f"{stem}.*of*.json")):
+        if not path.exists():
+            continue
+        try:
+            out.append((path, read_json(path)))
+        except ValueError:  # empty or cut short by an interrupted write
+            print(f"warning: unreadable cache {path}, ignoring it")
+    return out
+
+
+def known_ratings(stems: set, dirs: list) -> dict:
+    """(judge, pair stem, question, answer) -> rating, for every answer already rated in one
+    of the configuration dirs `dirs`. Unparsed ratings (None) are left out, so they are retried."""
+    known = {}
+    for cfg in dirs:
+        caches = {k: {} for k in CACHE}
+        for k in CACHE:
+            for _, ratings in read_caches(cfg, k):
+                caches[k].update(ratings)
+        for stem in stems:
+            f = cfg / f"{stem}.json"
+            if not f.exists() or not any(stem in caches[k] for k in CACHE):
+                continue
+            results = read_json(f)["results"]
+            for k in CACHE:
+                ratings = caches[k].get(stem)
+                if ratings is None or len(ratings) != len(results):
+                    continue
+                for r, rating in zip(results, ratings):
+                    if rating is not None:
+                        known[(k, stem, r["original_prompt"], r["output"])] = rating
+    return known
 
 
 def main() -> int:
@@ -83,8 +143,10 @@ def main() -> int:
                    help="default: rr for a bonus directory, or and lq otherwise")
     p.add_argument("--targets", nargs="+", default=None,
                    help="only pairs into these target languages, for rating and scoring")
+    p.add_argument("--ratings-from", nargs="+", type=Path, default=[], metavar="TRACK_DIR",
+                   help="other track dirs whose ratings are reused for identical answers")
     args = p.parse_args()
-    shard = tuple(map(int, args.shard.split("/"))) if args.shard else None
+    shard =tuple(map(int, args.shard.split("/"))) if args.shard else None
 
     def cache_name(k: str) -> str:
         return f"{CACHE[k]}.json" if shard is None else f"{CACHE[k]}.{shard[0]}of{shard[1]}.json"
@@ -115,15 +177,7 @@ def main() -> int:
         for cfg in cfg_dirs:
             key = (k, cfg)
             cached[key], own[key] = {}, {}
-            stem = CACHE[k]
-            for cache_path in [cfg / f"{stem}.json"] + sorted(cfg.glob(f"{stem}.*of*.json")):
-                if not cache_path.exists():
-                    continue
-                try:
-                    ratings = read_json(cache_path)
-                except ValueError:  # empty or cut short by an interrupted write
-                    print(f"warning: unreadable cache {cache_path}, ignoring it")
-                    continue
+            for cache_path, ratings in read_caches(cfg, k):
                 cached[key].update(ratings)
                 if cache_path.name == cache_name(k):
                     own[key] = ratings
@@ -139,12 +193,13 @@ def main() -> int:
             data = read_json(f)
             src, tgt = L.get(data["source_language"]).name, L.get(data["target_language"]).name
             for k in missing:
-                todo.append((k, cfg, f.stem, [[
-                    {"role": "system", "content": prompts[k].format(source=src, target=tgt)},
-                    {"role": "user", "content": users[k].format(
-                        source=src, target=tgt, question=r["original_prompt"],
-                        response=r["output"][:args.max_response_chars])},
-                ] for r in data["results"]]))
+                todo.append((k, cfg, f.stem, src, tgt, data["results"]))
+
+    def conversation(k, src, tgt, r, chars):
+        return [{"role": "system", "content": prompts[k].format(source=src, target=tgt)},
+                {"role": "user", "content": users[k].format(
+                    source=src, target=tgt, question=r["original_prompt"],
+                    response=r["output"][:chars])}]
 
     unsaved = set()
 
@@ -159,20 +214,39 @@ def main() -> int:
                   flush=True)
 
     if todo:
-        total = sum(len(c) for *_, c in todo)
-        print(f"judging {total} answers in {len(todo)} files ({' and '.join(judges)}) "
-              f"with {args.judge_model}")
-        # The cards here predate FlashAttention; on some input shapes attention still picked it.
-        torch.backends.cuda.enable_flash_sdp(False)
-        model, tok = load(args.judge_model)
+        # An answer already rated elsewhere (same judge, pair, question and text, e.g. in the run
+        # whose answers --reuse took) keeps that rating; only the rest go to the judge.
+        known = known_ratings({stem for _, _, stem, *_ in todo},
+                              [*cfg_dirs, *(d for root in args.ratings_from
+                                            for d in sorted(root.iterdir()) if d.is_dir())])
+        total = sum(len(rs) for *_, rs in todo)
+        need = {i: [j for j, r in enumerate(rs) if (k, stem, r["original_prompt"], r["output"])
+                    not in known] for i, (k, _, stem, _, _, rs) in enumerate(todo)}
+        print(f"judging {sum(map(len, need.values()))} of {total} answers in {len(todo)} files "
+              f"({' and '.join(judges)}) with {args.judge_model}; the rest were rated before")
+        model = tok = None
         done = 0
-        for k, cfg, stem, conversations in todo:
-            replies = judge_texts(model, tok, conversations, args.max_new_tokens, args.batch_size)
+        for i, (k, cfg, stem, src, tgt, results) in enumerate(todo):
+            ratings = [known.get((k, stem, r["original_prompt"], r["output"])) for r in results]
+            if need[i]:
+                if model is None:
+                    # These cards predate FlashAttention; on some shapes attention still picked it.
+                    torch.backends.cuda.enable_flash_sdp(False)
+                    model, tok = load(args.judge_model)
+                todo_items = [results[j] for j in need[i]]
+                replies = judge_texts(
+                    model, tok,
+                    [conversation(k, src, tgt, r, args.max_response_chars) for r in todo_items],
+                    args.max_new_tokens, args.batch_size,
+                    shorten=lambda n, chars: conversation(k, src, tgt, todo_items[n], chars),
+                    max_chars=args.max_response_chars)
+                for j, reply in zip(need[i], replies):
+                    ratings[j] = parsers[k](reply)
             key = (k, cfg)
-            cached[key][stem] = own[key][stem] = [parsers[k](r) for r in replies]
+            cached[key][stem] = own[key][stem] = ratings
             unsaved.add(key)
             save(key)  # save per file: a killed job keeps its work
-            done += len(conversations)
+            done += len(results)
             print(f"judged {done}/{total} ({k} {cfg.name}/{stem})", flush=True)
         for key in sorted(unsaved, key=lambda kc: (kc[0], kc[1].name)):
             save(key)

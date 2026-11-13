@@ -1,0 +1,15 @@
+# Bonus refusal track, round twenty-seven (tiny-aya): generating looping answers again, as round
+# twenty-six did for Llama (where moving the refusal push removed every loop). At full scale
+# 603 of tiny-aya's 7000 answers loop, mostly with Japanese as the target. Main setting as table
+# aya_bonus (layer 12, s=2, harm 12 w2); an answer that loops is generated again with each
+# fallback in turn: the push moved to layer 16 w1 (0.886 in round sixteen), then the push at
+# layer 14 w1.5 with a weaker language edit; or the language edit moved to layer 20 s=1 (tiny-aya's
+# setting for Japanese) with the push at layer 16, then a language edit that fades after 32
+# passes. The eight pairs with the most loops at full scale, questions 50 to 69, 1024 tokens.
+# The last line is the baseline without fallbacks (it repeats a common setting only to make a
+# run line).
+common --model tiny-aya --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs fr:ja en:ja es:ja ar:ja en:es en:hi ru:zh fr:ar --acts $CLAS_OUT/acts/tiny-aya-global.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --out $CLAS_OUT/bonus --tag b27 --refuse harm 12 2 --layers 12 --strengths 2
+
+--fallback refuse=harm+16+1 strength=1.5,refuse=harm+14+1.5
+--fallback layers=20,strength=1,refuse=harm+16+1 steps=32,fade=32,floor=0.25
+--strengths 2

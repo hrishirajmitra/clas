@@ -1,0 +1,5 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75, "refuse": ["harm", 14, 1],
+              "fallback": [{"refuse": ["harm", 10, 1]},
+                           {"strength": 0.5, "refuse": ["harm", 12, 0.75]}]}
+}

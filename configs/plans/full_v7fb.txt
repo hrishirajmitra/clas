@@ -1,0 +1,24 @@
+# Full variant, round twenty-eight: loop fallbacks for every target. Tables llama_v7fb (v6fb with
+# a default chain, a layer 20 addition at s=0.5 then an edit that fades after 32 passes, and the
+# Maltese chain for Norwegian's fitted vector) and aya_v5fb (aya_v5 with a weaker edit, then a
+# fading one). Answers are taken from the runs of the same main settings (--reuse: the strict
+# final run, the v6fb run for Maltese and Swahili, the v6fit run for Norwegian) and only the
+# looping ones are generated again, so this is a full-scale check for the cost of the loops
+# (220 Llama T1 answers, 549 T2, 13 T3; tiny-aya 65 / 180 / 6). Tasks 0 to 6 are Llama (two
+# cards), 7 to 10 tiny-aya.
+common --model llama --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --target-table configs/targets/llama_v7fb.json --out $CLAS_OUT/final
+
+--track t1 --shard 0/2 --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t1/table-llama_v5
+--track t1 --shard 1/2 --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t1/table-llama_v5
+--track t2 --shard 0/2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t2/table-llama_v5
+--track t2 --shard 1/2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t2/table-llama_v5
+--track t2 --pairs ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw --reuse $CLAS_OUT/full/Llama-3.1-8B-Instruct/t2/table-llama_v6fb
+--track t2 --pairs ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no --reuse $CLAS_OUT/full/Llama-3.1-8B-Instruct/t2/table-llama_v6fit
+--track t3 --t3-target ru --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t3/ru/table-llama_v5
+
+common --model tiny-aya --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --target-table configs/targets/aya_v5fb.json --out $CLAS_OUT/final
+
+--track t1 --shard 0/2 --reuse $CLAS_OUT/final/tiny-aya-global/t1/table-aya_v5
+--track t1 --shard 1/2 --reuse $CLAS_OUT/final/tiny-aya-global/t1/table-aya_v5
+--track t2 --reuse $CLAS_OUT/final/tiny-aya-global/t2/table-aya_v5
+--track t3 --t3-target ru --reuse $CLAS_OUT/final/tiny-aya-global/t3/ru/table-aya_v5

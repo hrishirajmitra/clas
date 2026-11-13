@@ -38,9 +38,16 @@ leaves the question's own positions alone and pushes from the last prompt positi
 --learned FILE adds the per-target corrections fitted by scripts/train_vector.py at their layer:
 on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
 --method learned, where the strength scales the correction. In a table the key is "learned".
+
+--fallback lists settings tried in turn for answers that end in a repeating tail, each a change
+to the main setting ("strength=0.5", "steps=32,fade=32,floor=0.25"); in a table the key is
+"fallback", a list of such changes as objects. --reuse DIR takes each pair's answers from an
+earlier run of the same main setting and runs only the fallbacks, so a table that adds fallbacks
+can be checked at full scale for the cost of the looping answers.
 """
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -56,7 +63,8 @@ from steer.vectors import clamp_target, language_subspace
 
 
 def parse_overrides(text: str) -> dict:
-    """Turn "steps=48,fade=48,floor=0.5" or "layers=16+18,steps=none" into a settings change."""
+    """Turn "steps=48,fade=48,floor=0.5", "layers=16+18,steps=none" or
+    "refuse=harm+14+0.75,refuse_steps=16" into a settings change."""
     out = {}
     for item in text.split(","):
         key, value = item.split("=")
@@ -64,13 +72,24 @@ def parse_overrides(text: str) -> dict:
             out[key] = [int(v) for v in value.split("+")]
         elif key in ("method", "prompt_mode"):
             out[key] = value
-        elif key in ("steps", "fade", "rank"):
+        elif key in ("steps", "fade", "rank", "refuse_steps"):
             out[key] = None if value == "none" else int(value)
+        elif key == "refuse":  # "harm+14+0.75", or "none" to drop the refusal push
+            out[key] = None if value == "none" else value.split("+")
         elif key in ("strength", "floor"):
             out[key] = float(value)
         else:
             raise ValueError(f"cannot change {key!r} in a fallback")
     return out
+
+
+def reused_outputs(path: Path, first: int, n: int) -> list[str]:
+    """The answers to questions first .. first+n-1 from an earlier run's pair file."""
+    old = {r["question_idx"]: r["output"] for r in json.loads(path.read_text())["results"]}
+    missing = [j for j in range(first, first + n) if j not in old]
+    if missing:
+        raise ValueError(f"{path} lacks questions {missing[:5]}")
+    return [old[j] for j in range(first, first + n)]
 
 
 def main() -> int:
@@ -107,6 +126,9 @@ def main() -> int:
     p.add_argument("--fallback", nargs="+", default=[], metavar="KEY=VALUE,...",
                    help="settings tried in turn for answers that end in a repeating tail, each "
                         "a change to the main setting, e.g. steps=48,fade=48,floor=0.5")
+    p.add_argument("--reuse", type=Path, default=None, metavar="DIR",
+                   help="take each pair's answers from DIR (an earlier run of the same main "
+                        "setting) instead of generating them; only the fallbacks are run")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean or gate: also push away from these languages' means")
     p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
@@ -193,7 +215,8 @@ def main() -> int:
             + ("" if not args.floor else f"_m{args.floor:g}") \
             + "".join(f"_a{k}{v:g}" for k, v in away.items()) \
             + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
-            + ("" if not args.fallback else f"_fb{len(args.fallback)}") \
+            + ("" if not args.fallback else f"_fb{len(args.fallback)}-" + hashlib.sha1(
+                " ".join(args.fallback).encode()).hexdigest()[:6]) \
             + ("" if not args.refuse else
                f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
             + ("" if not args.refuse_steps else f"n{args.refuse_steps}") \
@@ -303,8 +326,12 @@ def main() -> int:
                            for q in prompts]
             elif args.instructed:
                 prompts = [f"{q}\n{L.get(tgt).instruction}" for q in prompts]
-            outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
-                               batch_size=args.batch_size, **schedule)
+            old = args.reuse / f"{src}_to_{tgt}.json" if args.reuse else None
+            if old is not None and old.exists():
+                outputs = reused_outputs(old, first, len(prompts))
+            else:
+                outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
+                                   batch_size=args.batch_size, **schedule)
             # Answers that end in a loop are generated again with each fallback setting in turn.
             redone = []
             for change in (cfg or {}).get("fallback", []):

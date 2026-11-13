@@ -1,0 +1,7 @@
+# Full-scale check of round twenty-seven's winning chain on tiny-aya's whole bonus track: table
+# aya_bonus_fb is aya_bonus with an answer that loops generated again with the language edit at
+# layer 20 (s=1) and the push at layer 16 w1, then with an edit that fades after 32 passes. The
+# answers of the full aya_bonus run are reused and only the 603 looping ones generated again.
+common --model tiny-aya --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_fb.json --out $CLAS_OUT/bonus-full
+
+--reuse $CLAS_OUT/bonus-full/tiny-aya-global/bonus/table-aya_bonus

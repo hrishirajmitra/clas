@@ -1,0 +1,11 @@
+# Full-scale check of the loop fallbacks from round twenty-five: table llama_v6fb is v6fit with
+# fallbacks for Maltese (the fitted vector at s=0.75, then fading after 32 passes) and Swahili
+# (layer 20 addition at s=0.5, then fading after 32 passes). An answer that ends in a loop is
+# generated again with each in turn. All ten sources, 70 questions, up to 1024 new tokens, to
+# compare with the full runs of v6fit (Maltese 0.530) and v3 (Swahili 0.682). Two cards per task.
+common --model llama --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/full --target-table configs/targets/llama_v6fb.json --pairs ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw
+
+--shard 0/4
+--shard 1/4
+--shard 2/4
+--shard 3/4
