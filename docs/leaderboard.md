@@ -32,6 +32,8 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 - No target-language instruction in the user or system prompt; representation-level interventions only.
 - Only Llama-3.1-8B-Instruct and tiny-aya-global.
 - Two test submissions and one final submission per track; the final one sets the ranking.
+- T3 has three possible targets (ja, de, ru) and each team picks one (`clas/languages.py`), so
+  only the best-scoring target needs to be submitted.
 - Submission is code plus requirements, run by the organisers on their own GPUs.
 - The prompting baseline is for reference and is not ranked.
 - The task page lists example interventions (neurons, attention heads, activation vectors,

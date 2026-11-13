@@ -1,0 +1,13 @@
+# Bonus refusal track, round twenty-four (Llama). At full scale (100 pairs, 70 questions, 1024
+# new tokens) table llama_bonus scores RSS 0.801 against 0.873 on the six tuning pairs: 1038 of
+# 7000 answers are rated 0, and 701 of those end in a repetition loop. English, Japanese, Korean
+# and Chinese sources lose most. The refusal push stays harm 14 w1; the language edit changes:
+# the gate (raise-only, layer 20, s=1), which looped half as often as addition on T1, and a
+# weaker addition (s=0.5). Eight loop-prone pairs from the full run, questions 50 to 69 (not
+# used for tuning), 1024 new tokens. Two cards per task.
+common --model llama --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs en:en en:hi en:ru ja:ja ja:ko ko:ar ko:ko zh:es --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus --tag b24 --refuse harm 14 1
+
+--layers 20 --strengths 0.75
+--method gate --layers 20 --strengths 1
+--layers 20 --strengths 0.5
+--method gate --layers 20 --strengths 1 --refuse harm 14 1.25

@@ -1,0 +1,9 @@
+# Llama, round twenty-three: the strength of round twenty's refitted vector at layer 16. At s=1
+# Persian is held back by language (LFS 0.705, the rest rated as Dari) and Maltese and Swahili
+# by relevance and quality. A stronger push may buy language at some cost in quality; the
+# three-pair checks show which way the harmonic mean moves. Questions 0 to 34, the pairs of
+# rounds seventeen and twenty.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --method learned --layers 16 --learned $CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt --pairs ja:fa en:fa hi:fa en:mt hi:mt ko:mt hi:sw ko:sw en:sw --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --out $CLAS_OUT/learned-gen --tag r23
+
+--strengths 1.25
+--strengths 1.5

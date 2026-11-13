@@ -162,6 +162,8 @@ def main() -> int:
         total = sum(len(c) for *_, c in todo)
         print(f"judging {total} answers in {len(todo)} files ({' and '.join(judges)}) "
               f"with {args.judge_model}")
+        # The cards here predate FlashAttention; on some input shapes attention still picked it.
+        torch.backends.cuda.enable_flash_sdp(False)
         model, tok = load(args.judge_model)
         done = 0
         for k, cfg, stem, conversations in todo:

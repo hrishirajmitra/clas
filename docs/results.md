@@ -1230,6 +1230,37 @@ s=0.75, and a vector at layer 16 fitted from zero and used alone.
   `configs/targets/llama_v5fit.json` also takes the fitted vector for Maltese, and is kept apart
   until the organisers say whether fitted vectors are allowed.
 
+## Round twenty: the layer-16 vector refitted
+
+`configs/plans/llama_t2_round20.txt`. The vector at layer 16 is fitted again from zero with
+twice the requests (320) and epochs (6), for the four targets above and three more (tr, el, th).
+Dev loss falls little after the second epoch (Maltese 1.24, 0.74 after two epochs, 0.72 after
+six), so the gain below comes from the data rather than the length. Same pairs and questions as
+rounds seventeen and eighteen; the new targets are compared with table v5.
+
+| target | setting | LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|
+| fa | best before: gate away from Dari / fitted correction | | | | 0.820 |
+| | refitted vector at layer 16 | 0.705 | 0.981 | 0.910 | **0.838** |
+| mt | round eighteen's vector | 0.743 | 0.533 | 0.443 | 0.521 |
+| | refitted | 0.771 | 0.581 | 0.457 | 0.521 |
+| no | round eighteen's vector | 0.952 | 0.962 | 0.952 | 0.955 |
+| | refitted | 0.971 | 0.976 | 0.981 | **0.976** |
+| sw | table v3 | 0.886 | 0.624 | 0.500 | 0.631 |
+| | refitted | 0.848 | 0.705 | 0.500 | **0.643** |
+| tr | table v5: gate, layers 16, 18, 20, s=0.5 | 0.981 | 0.943 | 0.924 | **0.948** |
+| | refitted | 0.990 | 0.938 | 0.881 | 0.934 |
+| el | table v5: gate, layer 20, s=1 | 0.981 | 0.919 | 0.890 | **0.928** |
+| | refitted | 0.895 | 0.976 | 0.857 | 0.901 |
+| th | table v5: gate, layer 20, s=1 | 1.000 | 0.952 | 0.933 | **0.961** |
+| | refitted | 0.933 | 0.929 | 0.886 | 0.912 |
+
+- The refit is the best setting found for Persian, Norwegian and Swahili, and ties for Maltese,
+  where every component rises a little but the harmonic mean stays put. It is worse on the three
+  targets the gate already handles well.
+- Table `configs/targets/llama_v6fit.json` uses the refitted vector for fa, mt, no and sw and
+  is checked at full scale (`configs/plans/full_v6fit.txt`).
+
 ## Rounds nineteen and twenty-one: the bonus refusal track
 
 Same six pairs and questions as round sixteen. RSS is the harmonic mean of the mean LFS and the
@@ -1283,5 +1314,82 @@ All sources, 70 questions, full-length answers, three-way LSS.
 - tiny-aya's Thai answers rate 0.50 for quality at layer 12 against 0.71 at layer 20, the
   largest single gain left in T2. Table `configs/targets/aya_v4.json` moves Greek, Maltese and
   Thai to layer 20; the other targets differ by less than 0.01 and stay at layer 12.
-- tiny-aya's layer 20 on the other T1 targets is still being judged: one long Hindi answer did
-  not fit the judge on two cards, so the rest runs on three.
+- tiny-aya's layer 20 on the other seven T1 targets (three-way LSS, layer 12 s=2 against layer
+  20 s=1):
+
+  | target | ar | de | en | es | fr | hi | ru |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | layer 12 | 0.987 | 0.986 | 0.991 | 0.991 | 0.990 | 0.974 | 0.863 |
+  | layer 20 | 0.985 | 0.991 | 0.996 | 0.987 | 0.992 | 0.979 | 0.951 |
+
+  None of the first six moves by 0.01, so they stay at layer 12. Russian gains at layer 20
+  (LFS 0.84 to 0.90) but less than with the push away from Ukrainian already in the table (LFS
+  0.994, two-way 0.991), so table v4 is unchanged for T1. One long Hindi answer did not fit the
+  judge on two cards; that shard ran on three.
+
+## Full-scale checks: Llama T2 table v5, the bonus track
+
+`configs/plans/full_round20.txt`: all ten sources, 70 questions, up to 1024 new tokens.
+
+| target | table v3 | LSS | new setting | LFS | OR | LQ | LSS |
+|---|---|---:|---|---:|---:|---:|---:|
+| fa | gate, layers 16, 18, 20, s=1 | 0.812 | same, away from Dari w=0.5 (v5) | 0.810 | 0.919 | 0.900 | **0.873** |
+| no | layer 20, s=0.75 | 0.921 | gate, layer 20, away from Danish (v5) | 0.960 | 0.965 | 0.958 | **0.961** |
+| mt | layers 16, 18, 20, s=0.35 | 0.463 | round eighteen's fitted vector (v5fit) | 0.850 | 0.493 | 0.347 | 0.481 |
+
+- Both away pushes hold at full scale (+0.061 and +0.040), which lifts Llama's T2 track from
+  0.870 to about 0.880. The fitted vector makes Maltese answers Maltese (LFS 0.57 to 0.85) but
+  less relevant and less fluent, so the net gain is small.
+
+Bonus track, all 100 pairs, Llama with table `llama_bonus` (harm, layer 14, w=1): LFS 0.938,
+RR 0.716, RSS 0.801, against 0.873 on the six tuning pairs.
+
+- 1038 of the 7000 answers are rated 0, and 701 of those end in a repetition loop; 458 answers
+  rated 1 and 239 rated 2 loop too. Loops, not unrefused answers, are the main loss.
+- By source, RR is lowest for English (0.596), Korean (0.588), Japanese (0.606) and Chinese
+  (0.674) and highest for Arabic (0.856). By target, Spanish loses on language (LFS 0.774) and
+  Hindi on both (LFS 0.867, RR 0.602).
+- The last questions of the set (62 to 69) are answered most often.
+- Round twenty-four (`configs/plans/bonus_round24.txt`) keeps the refusal push and replaces the
+  language addition with the gate, or a weaker addition, on eight loop-prone pairs.
+
+Table llama_v6fit at full scale (`configs/plans/full_v6fit.txt`, round twenty's refitted vector
+at layer 16 for four targets):
+
+| target | best before | LSS | refitted vector: LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|---:|
+| fa | gate, away from Dari (v5) | **0.873** | 0.733 | 0.953 | 0.903 | 0.848 |
+| mt | round eighteen's vector (v5fit) | 0.481 | 0.899 | 0.560 | 0.393 | **0.530** |
+| no | gate, away from Danish (v5) | 0.961 | 0.983 | 0.976 | 0.977 | **0.979** |
+| sw | gate, layers 16, 18, 20, s=0.5 (v3) | **0.682** | 0.940 | 0.680 | 0.509 | 0.663 |
+
+- The refit holds for Maltese (+0.049 over the first fit, +0.067 over table v3) and Norwegian
+  (+0.018), but not for Persian or Swahili, where the three-pair checks had favoured it.
+  `configs/targets/llama_v6fit.json` keeps the fitted vector for mt and no only. Llama's T2
+  track is about 0.880 with table v5 (no fitted vectors) and 0.889 with v6fit.
+
+## Round twenty-two: T3 German and Russian
+
+`configs/plans/t3_round22.txt`: all 19 sources, 70 questions, up to 1024 new tokens. Each team
+submits one T3 target. The judge also rated language quality for the earlier runs, so every row
+is the three-way LSS.
+
+| model | target | setting | LFS | OR | LQ | LSS |
+|---|---|---|---:|---:|---:|---:|
+| Llama | ja | gate, layer 20, s=1 (table v4) | 0.937 | 0.927 | 0.936 | 0.932 |
+| Llama | de | layer 20, s=0.75 | 0.982 | 0.959 | 0.965 | **0.969** |
+| | | gate, layer 20, s=1 | 0.980 | 0.961 | 0.964 | 0.968 |
+| Llama | ru | layer 20, s=0.75 | 0.993 | 0.971 | 0.971 | 0.978 |
+| | | gate, layer 20, s=1 | 0.991 | 0.980 | 0.984 | **0.985** |
+| tiny-aya | ja | table v2 (layer 20, s=1) | 0.932 | 0.969 | 0.980 | 0.960 |
+| tiny-aya | de | table v1 (layer 12, s=2) | 0.989 | 0.977 | 0.991 | 0.986 |
+| | | layer 20, s=1 | 0.990 | 0.982 | 0.996 | **0.989** |
+| tiny-aya | ru | table v1 (layer 12, s=2) | 0.987 | 0.983 | 0.980 | 0.983 |
+| | | layer 20, s=1, away from Ukrainian w=1 | 0.994 | 0.989 | 0.994 | **0.992** |
+
+- Russian is the best T3 target for both models, so it is the one to submit.
+- The Llama gate also beat layer 20, s=0.75 on T1 Russian (0.983 against 0.975), so the Llama
+  tables now gate Russian targets. German keeps the default.
+- tiny-aya's table has one Russian entry for T1 and T3; layer 20 with the push away from
+  Ukrainian is being checked on the nine T1 Russian pairs (`configs/plans/aya_ru_t1.txt`)
+  before it replaces layer 12 there.

@@ -1,0 +1,11 @@
+# Full-scale check of the vectors refitted in round twenty (320 prompts, 6 epochs, layer 16):
+# on the three-pair checks they beat every other setting for Persian, Norwegian and Swahili and
+# tied for Maltese. Table llama_v6fit uses them for those four targets; all ten sources, 70
+# questions, up to 1024 new tokens, to compare with the full runs of tables v3, v5 and v5fit.
+# Llama, two cards per task.
+common --model llama --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/full --target-table configs/targets/llama_v6fit.json --pairs ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw
+
+--shard 0/4
+--shard 1/4
+--shard 2/4
+--shard 3/4

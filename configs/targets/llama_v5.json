@@ -5,6 +5,7 @@
     "hi": {"method": "gate", "layers": [20], "strength": 1},
     "ja": {"method": "gate", "layers": [20], "strength": 1},
     "ko": {"method": "gate", "layers": [20], "strength": 1},
+    "ru": {"method": "gate", "layers": [20], "strength": 1},
     "mt": {"layers": [16, 18, 20], "strength": 0.35, "steps": 16},
     "sw": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
     "tr": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},

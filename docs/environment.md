@@ -41,3 +41,13 @@ Some nodes fail in ways that waste a job: a full local disk, a GPU that does not
 (PyTorch then sees no CUDA device), or a GPU that faults mid-run with an illegal memory access.
 They are listed in `scripts/slurm/bad_nodes.txt`; submit with `scripts/slurm/submit.sh`, which
 excludes them. Model loading raises if no GPU is usable instead of falling back to the CPU.
+
+## Submission archive
+`scripts/package_submission.sh <name> [llama table] [tiny-aya table] [llama bonus table]
+[tiny-aya bonus table]`, run from the repo root on Ada, writes `$CLAS_OUT/submission/<name>.zip`
+(about 24 MB unpacked): the steering code, the kit's `clas/` package, the six mean files, the
+four tables with any fitted-vector file copied in beside them, `requirements.txt`, a README and
+`run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ja|ru|de]`. Nothing is
+written to the repo. Checked by unpacking the archive in an empty directory on a 2080 Ti node and
+running two short tracks from it (Llama T2 with the fitted Maltese vector, tiny-aya bonus): both
+wrote answers in the kit's format.
