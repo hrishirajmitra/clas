@@ -1,0 +1,8 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2, "refuse": ["harm", 16, 1]},
+  "targets": {
+    "ru": {"away": {"uk": 1}},
+    "ja": {"refuse": ["harm", 12, 2]},
+    "ko": {"refuse": ["harm", 12, 2]}
+  }
+}

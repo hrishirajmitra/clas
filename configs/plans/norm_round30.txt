@@ -1,0 +1,15 @@
+# Round thirty: a norm-preserving edit for the weakest T2 targets. With --keep-norm each state the
+# language edit touches is rescaled to its norm before the edit, so the push turns the state
+# without lengthening it. The aim is better language quality (and fewer loops) at no loss of
+# fidelity. Each target's current setting (strict tables llama_v5, aya_v5) is run with and
+# without the rescaling, plus one stronger rescaled setting, since the rescaling shortens the
+# push along the target direction. Sources en, hi, ko (Llama's pairs of rounds 17, 20 and 25),
+# questions 0 to 34, up to 1024 new tokens. Tasks 0 to 3 are Llama (two cards), 4 and 5 tiny-aya.
+common --track t2 -k 35 --max-new-tokens 1024 --out $CLAS_OUT/norm --tag r30
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --pairs en:mt hi:mt ko:mt --layers 16 18 20 --strengths 0.35 --steps 16
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --pairs en:mt hi:mt ko:mt --layers 16 18 20 --strengths 0.35 0.5 --steps 16 --keep-norm
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --pairs en:sw hi:sw ko:sw --method gate --layers 16 18 20 --strengths 0.5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --pairs en:sw hi:sw ko:sw --method gate --layers 16 18 20 --strengths 0.5 0.75 --keep-norm
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --pairs en:th hi:th ko:th en:mt hi:mt ko:mt --layers 20 --strengths 1
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --pairs en:th hi:th ko:th en:mt hi:mt ko:mt --layers 20 --strengths 1 1.5 --keep-norm

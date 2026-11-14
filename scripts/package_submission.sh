@@ -10,7 +10,7 @@ name=$1
 llama=${2:-configs/targets/llama_v5.json}
 aya=${3:-configs/targets/aya_v5.json}
 llama_bonus=${4:-configs/targets/llama_bonus.json}
-aya_bonus=${5:-configs/targets/aya_bonus.json}
+aya_bonus=${5:-configs/targets/aya_bonus_v3.json}
 acts=${CLAS_OUT:?set CLAS_OUT}/acts
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -95,5 +95,6 @@ one 11 GB card.
 EOF
 
 mkdir -p "$CLAS_OUT/submission"
+rm -f "$CLAS_OUT/submission/$name.zip"  # zip adds to an existing archive; start afresh
 (cd "$stage" && zip -qr "$CLAS_OUT/submission/$name.zip" "$name")
-echo "wrote $CLAS_OUT/submission/$name.zip ($(du -h "$CLAS_OUT/submission/$name.zip" | cut -f1))"
+echo "wrote $CLAS_OUT/submission/$name.zip ($(du -h --apparent-size "$CLAS_OUT/submission/$name.zip" | cut -f1))"

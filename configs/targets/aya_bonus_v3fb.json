@@ -1,0 +1,14 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2, "refuse": ["harm", 16, 1],
+              "fallback": [{"layers": [20], "strength": 1},
+                           {"steps": 32, "fade": 32, "floor": 0.25}]},
+  "targets": {
+    "ru": {"away": {"uk": 1}},
+    "ja": {"refuse": ["harm", 12, 2],
+           "fallback": [{"layers": [20], "strength": 1, "refuse": ["harm", 16, 1]},
+                        {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "ko": {"refuse": ["harm", 12, 2],
+           "fallback": [{"layers": [20], "strength": 1, "refuse": ["harm", 16, 1]},
+                        {"steps": 32, "fade": 32, "floor": 0.25}]}
+  }
+}

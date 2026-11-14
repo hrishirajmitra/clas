@@ -39,6 +39,10 @@ leaves the question's own positions alone and pushes from the last prompt positi
 on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
 --method learned, where the strength scales the correction. In a table the key is "learned".
 
+--keep-norm rescales each edited state of the language edit back to its norm before the edit,
+so the push turns the state without lengthening it (table key "keep_norm"). A fitted correction
+is part of the rescaled edit; the refusal push is added after the rescaling.
+
 --fallback lists settings tried in turn for answers that end in a repeating tail, each a change
 to the main setting ("strength=0.5", "steps=32,fade=32,floor=0.25"); in a table the key is
 "fallback", a list of such changes as objects. --reuse DIR takes each pair's answers from an
@@ -58,7 +62,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.loops import loop_onset
 from steer.models import load, resolve
-from steer.hooks import Add, Chain, Clamp, Early, FromLast, LoopRelease, gate
+from steer.hooks import Add, Chain, Clamp, Early, FromLast, KeepNorm, LoopRelease, gate
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -129,6 +133,8 @@ def main() -> int:
     p.add_argument("--reuse", type=Path, default=None, metavar="DIR",
                    help="take each pair's answers from DIR (an earlier run of the same main "
                         "setting) instead of generating them; only the fallbacks are run")
+    p.add_argument("--keep-norm", action="store_true",
+                   help="rescale each edited state back to its norm before the language edit")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean or gate: also push away from these languages' means")
     p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
@@ -194,7 +200,7 @@ def main() -> int:
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
                     "fallback": [], "refuse": None, "refuse_steps": None, "refuse_from_last": False,
-                    "learned": None,
+                    "learned": None, "keep_norm": False,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -207,13 +213,14 @@ def main() -> int:
                 "fallback": [parse_overrides(item) for item in args.fallback],
                 "refuse": args.refuse, "refuse_steps": args.refuse_steps,
                 "refuse_from_last": args.refuse_from_last,
-                "learned": args.learned}
+                "learned": args.learned, "keep_norm": args.keep_norm}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
             + ("" if not args.fade else f"_f{args.fade}") \
             + ("" if not args.floor else f"_m{args.floor:g}") \
             + "".join(f"_a{k}{v:g}" for k, v in away.items()) \
+            + ("" if not args.keep_norm else "_kn") \
             + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
             + ("" if not args.fallback else f"_fb{len(args.fallback)}-" + hashlib.sha1(
                 " ".join(args.fallback).encode()).hexdigest()[:6]) \
@@ -238,6 +245,27 @@ def main() -> int:
 
     def edits_for(src, tgt, cfg):
         edits = language_edits(src, tgt, cfg)
+        if cfg.get("learned"):
+            path = os.path.expandvars(str(cfg["learned"]))
+            if path not in fits:
+                fits[path] = torch.load(path)
+            fit = fits[path]
+            layer, u = fit["layer"], fit["vectors"].get(tgt)
+            if u is None:
+                pass  # no correction fitted for this target
+            elif cfg["method"] == "learned":
+                if fit["base"] != 0:
+                    raise ValueError(f"{path} was fitted on top of diffmean; use --method diffmean")
+                edits[layer] = Add(u, cfg["strength"])
+            elif cfg["method"] != "diffmean" or layer not in edits \
+                    or abs(cfg["strength"] - fit["base"]) > 1e-6:
+                raise ValueError(f"{path} needs diffmean at layer {layer}, strength {fit['base']}")
+            else:
+                edits[layer].delta = edits[layer].delta + u
+        if cfg.get("keep_norm"):
+            # The language edit (with any fitted correction) keeps each state's norm; the
+            # refusal push, chained after it, does not.
+            edits = {l: KeepNorm(e) for l, e in edits.items()}
         if cfg.get("refuse"):
             # The refusal push sits at its own layer; on a layer the language edit also uses,
             # the two are summed into one addition, or chained if either is not an addition or
@@ -257,23 +285,6 @@ def main() -> int:
                 edits[layer].delta = edits[layer].delta + push.delta
             else:
                 edits[layer] = Chain(edits[layer], push)
-        if cfg.get("learned"):
-            path = os.path.expandvars(str(cfg["learned"]))
-            if path not in fits:
-                fits[path] = torch.load(path)
-            fit = fits[path]
-            layer, u = fit["layer"], fit["vectors"].get(tgt)
-            if u is None:
-                pass  # no correction fitted for this target
-            elif cfg["method"] == "learned":
-                if fit["base"] != 0:
-                    raise ValueError(f"{path} was fitted on top of diffmean; use --method diffmean")
-                edits[layer] = Add(u, cfg["strength"])
-            elif cfg["method"] != "diffmean" or layer not in edits \
-                    or abs(cfg["strength"] - fit["base"]) > 1e-6:
-                raise ValueError(f"{path} needs diffmean at layer {layer}, strength {fit['base']}")
-            else:
-                edits[layer].delta = edits[layer].delta + u
         return edits
 
     def language_edits(src, tgt, cfg):

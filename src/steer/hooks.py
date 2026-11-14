@@ -113,6 +113,23 @@ class FromLast:
         return self.edit(hidden)
 
 
+class KeepNorm:
+    """An edit whose result is rescaled, position by position, to the norm of its input.
+
+    The push changes the direction of the state only. A large addition otherwise also inflates
+    the state's norm, which later layers read as an unusual state and which can cost fluency.
+    """
+
+    def __init__(self, edit):
+        self.edit = edit
+
+    def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
+        new = self.edit(hidden)
+        scale = hidden.float().norm(dim=-1, keepdim=True) \
+            / new.float().norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        return new * scale.to(new.dtype)
+
+
 def _apply(output, edit, last_only: bool, weight: float = 1.0):
     hidden = output[0] if isinstance(output, tuple) else output
     if last_only:

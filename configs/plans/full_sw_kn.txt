@@ -1,0 +1,7 @@
+# Full-scale check of round thirty's one gain: Llama's Swahili gate with the norm kept (table
+# llama_v5kn, which differs from llama_v5 only there). All ten sources, 70 questions, up to 1024
+# new tokens, into $CLAS_OUT/final next to the strict run of llama_v5. Two tasks of five sources.
+common --model llama --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/final --target-table configs/targets/llama_v5kn.json --pairs ar:sw de:sw en:sw es:sw fr:sw ja:sw zh:sw ru:sw hi:sw ko:sw
+
+--shard 0/2
+--shard 1/2

@@ -219,3 +219,15 @@ def test_from_last_spares_the_question_positions_but_not_new_tokens():
     assert torch.equal(timed(prompt)[:, -1], prompt[:, -1] + 1)
     assert torch.equal(timed(token), token + 1)
     assert torch.equal(timed(token), token)
+
+
+def test_keep_norm_turns_the_state_without_lengthening_it():
+    from steer.hooks import Add, KeepNorm
+
+    torch.manual_seed(0)
+    hidden, push = torch.randn(2, 3, 8), 5 * torch.randn(8)
+    out = KeepNorm(Add(push))(hidden)
+    assert torch.allclose(out.norm(dim=-1), hidden.norm(dim=-1), atol=1e-5)
+    plain = Add(push)(hidden)
+    cos = torch.nn.functional.cosine_similarity(out, plain, dim=-1)
+    assert torch.allclose(cos, torch.ones_like(cos), atol=1e-5)  # same direction as the push

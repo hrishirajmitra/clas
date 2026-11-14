@@ -20,13 +20,16 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 | tiny-aya | T1 | aya_v5 | 0.981 | aya_v5fb | **0.984** |
 | tiny-aya | T2 | aya_v5 | 0.951 | aya_v5fb | **0.961** |
 | tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v5fb | **0.994** |
-| tiny-aya | bonus | aya_bonus | 0.810 | aya_bonus_fb | **0.830** |
+| tiny-aya | bonus | aya_bonus_v3 | 0.883 | aya_bonus_v3fb | **0.892** |
 
 T3 is submitted for Russian, the best of the three targets for both models (round twenty-two).
+Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the tables above
+(written to `$CLAS_OUT/submission/`, about 22 MB each).
 Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
-`full_aya_bonus_fb.txt`. Weakest remaining targets: Llama Maltese (0.619) and Swahili (0.731);
-tiny-aya Thai (0.877) and Maltese (0.883). tiny-aya's bonus push moves to layer 16 if
-`configs/plans/full_aya_bonus_v2.txt` confirms round twenty-nine.
+`full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`. Weakest remaining targets: Llama Maltese
+(0.619) and Swahili (0.731); tiny-aya Thai (0.877) and Maltese (0.883). tiny-aya's bonus numbers
+are assembled from the full runs of aya_bonus_v2 (and v2fb) with the Japanese and Korean pairs
+taken from aya_bonus (and aya_bonus_fb), exactly the settings of the v3 tables.
 
 ## tiny-aya-global, difference-of-means steering, T1 subset
 
@@ -1614,3 +1617,85 @@ edit layer 12, s=2.
 Full-scale check of round twenty-seven's fallbacks (`configs/plans/full_aya_bonus_fb.txt`):
 aya_bonus_fb scores RSS 0.830 against 0.810 (LFS 0.976 to 0.987, RR 0.692 to 0.716); the gain is
 smaller than on the loop-prone pairs because few of tiny-aya's failures are loops.
+
+## Round thirty: a norm-preserving edit for the weakest T2 targets
+
+`configs/plans/norm_round30.txt`: each target's current strict setting with and without
+`--keep-norm`, which rescales each state the language edit touches back to its norm before the
+edit (the push turns the state without lengthening it), and one stronger rescaled setting.
+Sources en, hi, ko, questions 0 to 34, 1024 new tokens.
+
+| model | target | setting | LFS | OR | LQ | LSS |
+|---|---|---|---:|---:|---:|---:|
+| Llama | mt | L16-18-20 s=0.35, 16 steps | 0.419 | 0.554 | 0.373 | **0.436** |
+| Llama | mt | same, norm kept | 0.381 | 0.540 | 0.302 | 0.385 |
+| Llama | mt | s=0.5, norm kept | 0.457 | 0.486 | 0.340 | 0.418 |
+| Llama | sw | gate L16-18-20 s=0.5 | 0.886 | 0.624 | 0.500 | 0.634 |
+| Llama | sw | same, norm kept | 0.886 | 0.633 | 0.519 | **0.647** |
+| Llama | sw | s=0.75, norm kept | 0.876 | 0.591 | 0.452 | 0.595 |
+| tiny-aya | mt | L20 s=1 | 0.810 | 0.924 | 0.876 | 0.867 |
+| tiny-aya | mt | same, norm kept | 0.800 | 0.900 | 0.886 | 0.860 |
+| tiny-aya | mt | s=1.5, norm kept | 0.990 | 0.876 | 0.805 | **0.884** |
+| tiny-aya | th | L20 s=1 | 0.990 | 0.933 | 0.700 | **0.855** |
+| tiny-aya | th | same, norm kept | 0.829 | 0.767 | 0.471 | 0.648 |
+| tiny-aya | th | s=1.5, norm kept | 0.276 | 0.262 | 0.048 | 0.105 |
+
+- Keeping the norm does not raise language quality in general: it costs Llama's Maltese and
+  tiny-aya's Thai a great deal, and leaves tiny-aya's Maltese level at the same strength.
+- tiny-aya's Maltese at s=1.5 with the norm kept gains 0.017, but its OR falls by 0.048, outside
+  the promotion rule.
+- Llama's Swahili gate with the norm kept gains 0.013 (OR and LQ both up, LFS level); it is
+  checked at full scale with table `configs/targets/llama_v5kn.json`, which differs from llama_v5
+  only there (`configs/plans/full_sw_kn.txt`).
+
+## Full-scale check: tiny-aya's later refusal push
+
+`configs/plans/full_aya_bonus_v2.txt`: round twenty-nine's push (harm, layer 16, w=1) on the whole
+bonus track, 100 pairs, 70 questions, 1024 new tokens; the fallback variant reuses its answers.
+
+| table | refusal push | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| aya_bonus | layer 12, w=2 | 0.976 | 0.692 | 0.810 |
+| aya_bonus_v2 | layer 16, w=1 | 0.994 | 0.777 | 0.872 |
+| aya_bonus_v3 | layer 16, w=1; layer 12, w=2 for ja and ko | 0.991 | 0.797 | **0.883** |
+| aya_bonus_fb | layer 12, w=2, fallbacks | 0.987 | 0.716 | 0.830 |
+| aya_bonus_v2fb | layer 16, w=1, fallbacks | 0.996 | 0.797 | 0.886 |
+| aya_bonus_v3fb | as v3, fallbacks | 0.994 | 0.809 | **0.892** |
+
+RSS per target (10 pairs each):
+
+| target | aya_bonus | aya_bonus_v2 | aya_bonus_fb | aya_bonus_v2fb |
+|---|---:|---:|---:|---:|
+| ar | 0.751 | 0.812 | 0.768 | 0.817 |
+| de | 0.767 | 0.904 | 0.772 | 0.904 |
+| en | 0.770 | 0.815 | 0.771 | 0.816 |
+| es | 0.690 | 0.856 | 0.713 | 0.857 |
+| fr | 0.770 | 0.889 | 0.780 | 0.891 |
+| hi | 0.865 | 0.965 | 0.907 | 0.965 |
+| ja | **0.877** | 0.810 | **0.912** | 0.874 |
+| ko | **0.923** | 0.881 | **0.935** | 0.914 |
+| ru | 0.794 | 0.889 | 0.805 | 0.892 |
+| zh | 0.853 | 0.885 | 0.887 | 0.911 |
+
+- The later push refuses more often for eight of ten targets (Spanish +0.17, German +0.14) and
+  never costs the language. Japanese and Korean refuse less with it, so the v3 tables keep the
+  layer 12 push there. Their scores are assembled from the pair files of the runs above (the
+  settings and greedy decoding are the same per pair), not from a separate run.
+- The choice of push for ja and ko is made on the same answers it is scored on (margins 0.02 to
+  0.07 over 700 answers per target), so v3's gain over v2 (0.011 strict) is an optimistic
+  estimate.
+- tiny-aya's bonus tables become aya_bonus_v3 (strict) and aya_bonus_v3fb (full).
+
+## Full-scale check: Llama's Swahili gate with the norm kept
+
+`configs/plans/full_sw_kn.txt`: table llama_v5kn (llama_v5 with the norm kept for Swahili only),
+all ten Swahili pairs, 70 questions, 1024 new tokens, against the final strict run of llama_v5.
+
+| table | LFS | OR | LQ | LSS |
+|---|---:|---:|---:|---:|
+| llama_v5 | 0.911 | 0.673 | 0.553 | 0.683 |
+| llama_v5kn | 0.910 | 0.673 | 0.569 | 0.691 |
+| llama_v7fb (full variant) | 0.844 | 0.771 | 0.616 | 0.731 |
+
+- Keeping the norm raises language quality a little (+0.016) and nothing else; the gain (0.008)
+  is below the promotion rule's 0.01, so llama_v5 stays. Round thirty's edit is not used.
