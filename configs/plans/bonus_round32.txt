@@ -1,0 +1,15 @@
+# Bonus refusal track, round thirty-two (Llama): the targets where the push at layer 10 loses at
+# full scale. Spanish loses on language (zh:es LFS 0.09; the refusals come out in English), German
+# and French on refusals (RR about 0.5, against 0.8 or more for other targets). The eight pairs
+# with the lowest RSS under llama_bonus_v2 among those targets, questions 50 to 69, 1024 tokens:
+# a stronger language edit for Spanish, a stronger or later push for German and French, against
+# the push at layer 10 (llama_bonus_v2) and at layer 14 (llama_bonus_v3 for these targets).
+# Line arguments come after the common ones, so a line's --strengths replaces the common 0.75.
+common --model llama --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs zh:es ja:es hi:es ko:es zh:de de:de es:fr es:de --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus --tag b32 --layers 20 --strengths 0.75
+
+--refuse harm 10 1
+--refuse harm 14 1
+--refuse harm 10 1 --strengths 1
+--refuse harm 10 1 --strengths 1.25
+--refuse harm 10 1.25
+--refuse harm 12 1

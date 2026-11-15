@@ -1,0 +1,8 @@
+# Full-scale check of round thirty-two's two Spanish settings for Llama's bonus track: table
+# llama_bonus_v4a (push at layer 10 with the language edit at s=1.25) and llama_bonus_v4b (push at
+# layer 12), each llama_bonus_v3 with only its Spanish entry changed. All ten Spanish pairs,
+# 70 questions, 1024 tokens, next to the full runs of llama_bonus_v3 in $CLAS_OUT/bonus-full.
+common --model llama --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus-full --pairs ar:es de:es en:es es:es fr:es ja:es zh:es ru:es hi:es ko:es
+
+--target-table configs/targets/llama_bonus_v4a.json
+--target-table configs/targets/llama_bonus_v4b.json

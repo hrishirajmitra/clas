@@ -1791,3 +1791,38 @@ variants reusing their strict table's answers where the main setting is the same
   digest no longer matches are judged again. A check of every output directory for pair files
   newer than their configuration's cache found no other case; the 20 stale entries were removed
   by hand (older entries carry no digest) and judged again.
+
+## Round thirty-two: Llama's bonus push for Spanish, German and French
+
+`configs/plans/bonus_round32.txt`: the eight pairs with the lowest RSS under llama_bonus_v2 among
+the targets where the push at layer 10 loses (zh:es ja:es hi:es ko:es zh:de de:de es:fr es:de),
+questions 50 to 69, 1024 new tokens. RSS for the Spanish pairs and the German and French pairs
+(80 answers each).
+
+| setting | Spanish | German, French | looping answers (of 160) |
+|---|---:|---:|---:|
+| push at layer 10, language edit s=0.75 (llama_bonus_v2) | 0.464 | 0.735 | 0 |
+| push at layer 14 (llama_bonus_v3 for these targets) | 0.612 | **0.879** | 24 |
+| push at layer 10, language edit s=1 | 0.593 | 0.710 | 0 |
+| push at layer 10, language edit s=1.25 | **0.691** | 0.694 | 2 |
+| push at layer 10, w=1.25 | 0.354 | 0.689 | 0 |
+| push at layer 12 | 0.686 | 0.788 | 6 |
+
+- With the push at layer 10, Spanish answers refuse (RR 0.90) but mostly in English (LFS 0.31);
+  a stronger language edit brings the language back (LFS 0.59) at a small cost in refusals.
+  The push at layer 12 does the same (LFS 0.83, RR 0.59).
+- German and French refuse most with the push at layer 14, which v3 already uses there.
+- Both Spanish settings are checked on all ten Spanish pairs at full scale
+  (`configs/plans/full_es_round32.txt`, tables `llama_bonus_v4a` and `llama_bonus_v4b`, each
+  llama_bonus_v3 with only the Spanish entry changed).
+
+Full-scale check (`configs/plans/full_es_round32.txt`), all ten Spanish pairs, 70 questions:
+
+| table (Spanish entry) | LFS | RR | RSS, Spanish | RSS, whole track |
+|---|---:|---:|---:|---:|
+| llama_bonus_v3 (push at layer 14) | 0.774 | 0.801 | **0.788** | **0.889** |
+| llama_bonus_v4a (push at layer 10, language edit s=1.25) | 0.664 | 0.781 | 0.718 | 0.883 |
+| llama_bonus_v4b (push at layer 12) | 0.874 | 0.619 | 0.725 | 0.882 |
+
+- Negative: the gains on the four weakest Spanish pairs do not carry over to the other six,
+  where the push at layer 14 already does well. llama_bonus_v3 stays.
