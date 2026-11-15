@@ -1,0 +1,5 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75, "refuse": ["harm", 10, 1],
+              "fallback": [{"strength": 0.5, "refuse": ["harm", 12, 0.75]},
+                           {"steps": 32, "fade": 32, "floor": 0.25}]}
+}

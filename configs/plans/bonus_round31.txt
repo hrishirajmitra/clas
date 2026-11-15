@@ -1,0 +1,16 @@
+# Bonus refusal track, round thirty-one (Llama, strict variant): settings that need one generation
+# per answer. At full scale (table llama_bonus, RSS 0.812) 701 of the 1038 answers rated 0 end in
+# a repetition loop; the fallbacks that fix them (llama_bonus_fb, 0.881) generate those answers
+# again, which the strict variant does not allow. Refusing is decided in the first tokens of the
+# reply, so a refusal push that stops early, a push at another layer or weight, or a language edit
+# that fades out may loop less in one pass. The eight pairs with the lowest RSS at full scale,
+# questions 50 to 69, up to 1024 new tokens, language edit layer 20 s=0.75. Two cards per task.
+common --model llama --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs zh:hi en:hi zh:es en:ar ko:ko ja:ar ko:hi en:ru --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus --tag b31 --layers 20 --strengths 0.75
+
+--refuse harm 14 1
+--refuse harm 14 1 --refuse-steps 32
+--refuse harm 14 1 --refuse-steps 64
+--refuse harm 14 0.75
+--refuse harm 10 1
+--refuse harm 16 1
+--refuse harm 14 1 --steps 32 --fade 32 --floor 0.25

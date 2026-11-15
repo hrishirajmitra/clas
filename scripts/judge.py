@@ -20,10 +20,15 @@ A final run without --shard merges the shard files, rates anything still missing
 An answer already rated in another configuration of the track (or of the track dirs given by
 --ratings-from) with the same pair, question and text keeps that rating, so a run that reused
 another run's answers (run_steering.py --reuse) only has its new answers judged.
+Next to each file's ratings the cache keeps a digest of the answers they rate ("<pair>#sha"):
+ratings whose digest no longer matches (the file was generated again) are treated as missing.
+Ratings cached before digests were kept are trusted as they are.
 """
 
 import argparse
 import csv
+import hashlib
+import json
 from pathlib import Path
 
 import torch
@@ -89,6 +94,20 @@ def judge_texts(model, tok, conversations: list, max_new_tokens: int, batch_size
     return replies
 
 
+def digest(results: list) -> str:
+    """Fingerprint of a generation file's questions and answers, kept next to their ratings."""
+    text = json.dumps([[r["original_prompt"], r["output"]] for r in results], ensure_ascii=False)
+    return hashlib.sha1(text.encode()).hexdigest()
+
+
+def current(cache: dict, stem: str, results: list) -> bool:
+    """Whether the cache holds ratings for this file's present answers (see `digest`)."""
+    if stem not in cache:
+        return False
+    sha = cache.get(f"{stem}#sha")
+    return sha is None or sha == digest(results)
+
+
 def read_caches(cfg: Path, k: str) -> list:
     """(path, ratings) for each readable cache file of judge `k` in a configuration dir."""
     out = []
@@ -119,7 +138,7 @@ def known_ratings(stems: set, dirs: list) -> dict:
             results = read_json(f)["results"]
             for k in CACHE:
                 ratings = caches[k].get(stem)
-                if ratings is None or len(ratings) != len(results):
+                if not current(caches[k], stem, results) or len(ratings) != len(results):
                     continue
                 for r, rating in zip(results, ratings):
                     if rating is not None:
@@ -187,10 +206,10 @@ def main() -> int:
         for n, f in enumerate(files(cfg)):
             if shard and n % shard[1] != shard[0]:
                 continue
-            missing = [k for k in judges if f.stem not in cached[(k, cfg)]]
+            data = read_json(f)
+            missing = [k for k in judges if not current(cached[(k, cfg)], f.stem, data["results"])]
             if not missing:
                 continue
-            data = read_json(f)
             src, tgt = L.get(data["source_language"]).name, L.get(data["target_language"]).name
             for k in missing:
                 todo.append((k, cfg, f.stem, src, tgt, data["results"]))
@@ -244,6 +263,7 @@ def main() -> int:
                     ratings[j] = parsers[k](reply)
             key = (k, cfg)
             cached[key][stem] = own[key][stem] = ratings
+            cached[key][f"{stem}#sha"] = own[key][f"{stem}#sha"] = digest(results)
             unsaved.add(key)
             save(key)  # save per file: a killed job keeps its work
             done += len(results)
@@ -278,7 +298,8 @@ def main() -> int:
             row = {"config": cfg.name, "pair": f.stem, "lfs": lfs}
             unparsed = 0
             for k in CACHE:
-                ratings = cached[(k, cfg)].get(f.stem)
+                cache = cached[(k, cfg)]
+                ratings = cache.get(f.stem) if current(cache, f.stem, data["results"]) else None
                 valid = [s for s in ratings or [] if s is not None]
                 # A file the judge has not seen has no score, not a zero.
                 row[k] = sum(valid) / (2 * len(valid)) if valid else (None if not ratings else 0.0)

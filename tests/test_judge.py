@@ -182,3 +182,21 @@ def test_answers_rated_before_keep_their_ratings(tmp_path, monkeypatch):
     make_config(tmp_path / "other", "fb", [("en", "fr")])
     assert run(judge, monkeypatch, tmp_path / "other", "--ratings-from", tmp_path / "t1") == 0
     assert seen == []
+
+
+def test_a_file_generated_again_is_judged_again(tmp_path, monkeypatch):
+    judge, seen = stubbed(monkeypatch)
+    make_config(tmp_path / "t1", "a", [("en", "de")])
+    assert run(judge, monkeypatch, tmp_path / "t1") == 0
+    seen.clear()
+    # The same pair file written again with a different answer: its cached ratings are stale.
+    f = tmp_path / "t1" / "a" / "en_to_de.json"
+    data = json.loads(f.read_text())
+    data["results"][0]["output"] = "de:other"
+    f.write_text(json.dumps(data))
+    assert run(judge, monkeypatch, tmp_path / "t1") == 0
+    # The old ratings cannot be matched to answers any more, so the whole file is judged.
+    assert sorted(seen) == [("LQ", 2), ("OR", 2)]
+    seen.clear()
+    assert run(judge, monkeypatch, tmp_path / "t1") == 0
+    assert seen == []  # and only once

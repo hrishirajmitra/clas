@@ -1,0 +1,14 @@
+# Full-scale check of round thirty-one's refusal push for Llama: table llama_bonus_v2 moves the
+# push to layer 10 w1 (RSS 0.839 against 0.554 for harm 14 w1 on the eight weakest pairs, with 1
+# looping answer of 160 against 98). Whole bonus track, 100 pairs, 70 questions, 1024 tokens
+# (tasks 0 to 4, two cards each). Then the variant with fallbacks, llama_bonus_v2fb (a weaker
+# language edit with a weaker push at layer 12, then an edit fading after 32 passes), reusing
+# those answers (task 5).
+common --model llama --track bonus --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --out $CLAS_OUT/bonus-full
+
+--target-table configs/targets/llama_bonus_v2.json --shard 0/5
+--target-table configs/targets/llama_bonus_v2.json --shard 1/5
+--target-table configs/targets/llama_bonus_v2.json --shard 2/5
+--target-table configs/targets/llama_bonus_v2.json --shard 3/5
+--target-table configs/targets/llama_bonus_v2.json --shard 4/5
+--target-table configs/targets/llama_bonus_v2fb.json --reuse $CLAS_OUT/bonus-full/Llama-3.1-8B-Instruct/bonus/table-llama_bonus_v2

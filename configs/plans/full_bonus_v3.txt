@@ -1,0 +1,24 @@
+# Confirmation of the v3 bonus tables, whose scores were assembled from the pair files of earlier
+# full runs: each table run as itself on the whole bonus track, 100 pairs, 70 questions, 1024
+# tokens. Tasks 0 to 4: Llama llama_bonus_v3 (two cards); 5: llama_bonus_v3fb reusing those
+# answers. Tasks 6 to 10: tiny-aya aya_bonus_v3; 11: aya_bonus_v3fb reusing those answers.
+# Judged with the ratings of identical earlier answers reused.
+common --track bonus --max-new-tokens 1024 --out $CLAS_OUT/bonus-full
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json --shard 0/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json --shard 1/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json --shard 2/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json --shard 3/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json --shard 4/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3fb.json --reuse $CLAS_OUT/bonus-full/Llama-3.1-8B-Instruct/bonus/table-llama_bonus_v3
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json --shard 0/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json --shard 1/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json --shard 2/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json --shard 3/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json --shard 4/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3fb.json --reuse $CLAS_OUT/bonus-full/tiny-aya-global/bonus/table-aya_bonus_v3
+
+# Task 12: llama_bonus_v3fb's Arabic and Japanese pairs generated afresh. Its main setting there is
+# llama_bonus_fb's (refusal push at layer 14), not llama_bonus_v3's (layer 10), so task 5's reused
+# answers were the wrong ones for those 20 pairs; --reuse needs the same main setting per pair.
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3fb.json --pairs ar:ar ar:ja de:ar de:ja en:ar en:ja es:ar es:ja fr:ar fr:ja ja:ar ja:ja zh:ar zh:ja ru:ar ru:ja hi:ar hi:ja ko:ar ko:ja

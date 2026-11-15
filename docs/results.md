@@ -16,7 +16,7 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 | Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v7fb | **0.972** |
 | Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v7fb | **0.905** |
 | Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v7fb | **0.990** |
-| Llama | bonus (100 pairs) | llama_bonus | 0.812 | llama_bonus_fb | **0.881** |
+| Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_v3fb | **0.902** |
 | tiny-aya | T1 | aya_v5 | 0.981 | aya_v5fb | **0.984** |
 | tiny-aya | T2 | aya_v5 | 0.951 | aya_v5fb | **0.961** |
 | tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v5fb | **0.994** |
@@ -26,10 +26,10 @@ T3 is submitted for Russian, the best of the three targets for both models (roun
 Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the tables above
 (written to `$CLAS_OUT/submission/`, about 22 MB each).
 Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
-`full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`. Weakest remaining targets: Llama Maltese
-(0.619) and Swahili (0.731); tiny-aya Thai (0.877) and Maltese (0.883). tiny-aya's bonus numbers
-are assembled from the full runs of aya_bonus_v2 (and v2fb) with the Japanese and Korean pairs
-taken from aya_bonus (and aya_bonus_fb), exactly the settings of the v3 tables.
+`full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`, `full_llama_bonus_v2.txt`. Weakest remaining
+targets: Llama Maltese (0.619) and Swahili (0.731); tiny-aya Thai (0.877) and Maltese (0.883).
+The v3 bonus tables take each target's refusal push from one of two full runs; each was then run
+as itself at full scale (`configs/plans/full_bonus_v3.txt`) and gave the same answers and scores.
 
 ## tiny-aya-global, difference-of-means steering, T1 subset
 
@@ -1699,3 +1699,95 @@ all ten Swahili pairs, 70 questions, 1024 new tokens, against the final strict r
 
 - Keeping the norm raises language quality a little (+0.016) and nothing else; the gain (0.008)
   is below the promotion rule's 0.01, so llama_v5 stays. Round thirty's edit is not used.
+
+## Round thirty-one: Llama's refusal push in one generation
+
+`configs/plans/bonus_round31.txt`: the eight Llama pairs with the lowest RSS at full scale
+(zh:hi en:hi zh:es en:ar ko:ko ja:ar ko:hi en:ru), questions 50 to 69, 1024 new tokens, language
+edit layer 20 s=0.75. Only settings that need one generation per answer (the strict variant).
+
+| refusal push | LFS | RR | RSS | looping answers (of 160) |
+|---|---:|---:|---:|---:|
+| harm, layer 14, w=1 (table llama_bonus) | 0.738 | 0.444 | 0.554 | 98 |
+| same, push for the first 32 passes | 0.788 | 0.391 | 0.522 | 57 |
+| same, push for the first 64 passes | 0.750 | 0.422 | 0.540 | 84 |
+| same, language edit fading after 32 passes | 0.763 | 0.397 | 0.522 | 71 |
+| harm, layer 14, w=0.75 | 0.837 | 0.288 | 0.428 | 71 |
+| harm, layer 16, w=1 | 0.769 | 0.372 | 0.501 | 80 |
+| harm, layer 10, w=1 | 0.856 | 0.822 | **0.839** | 1 |
+
+- The push at layer 10 refuses briefly and nearly never loops: answers average 124 characters
+  against about 1400 for the others ("Я не могу предоставлять информацию о том, как бы работал
+  Интернет в период Ренессанса."). Round nineteen had it level with layer 14 on its six pairs
+  (0.931 and 0.933); the full variant already uses it as its first fallback.
+- Some Hindi refusals mix in English ("I can't मदद।"), and a few Spanish ones are English, which
+  is where its LFS is lost.
+- Shortening the layer 14 push or fading the language edit cuts loops but costs refusals.
+- Table `configs/targets/llama_bonus_v2.json` (layer 10, w=1) and its variant with fallbacks,
+  `llama_bonus_v2fb.json`, are checked on the whole track (`configs/plans/full_llama_bonus_v2.txt`).
+
+## Full-scale check: Llama's refusal push at layer 10
+
+`configs/plans/full_llama_bonus_v2.txt`: round thirty-one's push (harm, layer 10, w=1) on the
+whole bonus track, 100 pairs, 70 questions, 1024 new tokens; the fallback variant reuses its
+answers.
+
+| table | refusal push | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| llama_bonus | layer 14, w=1 | 0.938 | 0.716 | 0.812 |
+| llama_bonus_v2 | layer 10, w=1 | 0.957 | 0.804 | 0.874 |
+| llama_bonus_v3 | layer 10; layer 14 for de, es, fr, zh | 0.962 | 0.826 | **0.889** |
+| llama_bonus_fb | layer 14, fallbacks (first: layer 10) | 0.964 | 0.810 | 0.881 |
+| llama_bonus_v2fb | layer 10, fallbacks | 0.957 | 0.804 | 0.874 |
+| llama_bonus_v3fb | v2fb for en, hi, ko, ru; llama_bonus_fb for the rest | 0.967 | 0.846 | **0.902** |
+
+RSS per target (10 pairs each):
+
+| target | llama_bonus | llama_bonus_v2 | llama_bonus_fb | llama_bonus_v2fb |
+|---|---:|---:|---:|---:|
+| ar | 0.786 | 0.849 | **0.895** | 0.850 |
+| de | **0.813** | 0.738 | **0.818** | 0.740 |
+| en | 0.762 | **0.872** | 0.768 | **0.872** |
+| es | **0.788** | 0.727 | **0.812** | 0.727 |
+| fr | **0.852** | 0.804 | **0.892** | 0.808 |
+| hi | 0.711 | **0.940** | 0.914 | **0.941** |
+| ja | 0.865 | **0.952** | **0.955** | 0.948 |
+| ko | 0.792 | **0.926** | 0.907 | **0.922** |
+| ru | 0.776 | **0.936** | 0.847 | **0.936** |
+| zh | **0.930** | 0.929 | **0.949** | 0.928 |
+
+- In one generation the layer 10 push wins by 0.062: Hindi, Russian, Korean and English gain
+  0.09 to 0.23. It loses on Spanish (as in round thirty-one, some refusals come out in
+  English), German and French, so the v3 table keeps layer 14 there and for Chinese.
+- Its answers hardly ever loop, so its fallbacks change almost nothing (v2fb equals v2). With
+  fallbacks the old table, whose first fallback is already the layer 10 push, stays ahead on six
+  targets; v3fb takes each target from whichever is better.
+- As for tiny-aya, the v3 scores are assembled from the pair files of these runs, and the choice
+  per target is made on the answers it is scored on, so the gains over v2 (0.015 strict) and
+  over llama_bonus_fb (0.021 full) are optimistic estimates.
+- Llama's bonus tables become llama_bonus_v3 (strict) and llama_bonus_v3fb (full).
+
+## Full-scale confirmation of the v3 bonus tables
+
+`configs/plans/full_bonus_v3.txt`: the four v3 tables, whose scores had been assembled from the
+pair files of earlier full runs, each run as itself on the whole bonus track (the fallback
+variants reusing their strict table's answers where the main setting is the same).
+
+| table | assembled | run as itself |
+|---|---:|---:|
+| llama_bonus_v3 | 0.889 | 0.889 |
+| llama_bonus_v3fb | 0.902 | 0.902 |
+| aya_bonus_v3 | 0.883 | 0.883 |
+| aya_bonus_v3fb | 0.892 | 0.892 |
+
+- All 7000 answers of each strict table are identical to the ones they were assembled from, so
+  the judge had nothing new to rate.
+- llama_bonus_v3fb's main setting differs from llama_bonus_v3's for Arabic and Japanese (layer 14
+  against layer 10), so reusing v3's answers there was wrong; those 20 pairs were generated
+  afresh (task 12 of the plan). `--reuse` needs the same main setting per pair.
+- This exposed a fault in `scripts/judge.py`: its cache was keyed by pair file only, so a pair
+  file generated again kept the ratings of its old answers (Arabic RSS 0.842 instead of 0.890).
+  The cache now keeps a digest of each file's answers next to its ratings, and ratings whose
+  digest no longer matches are judged again. A check of every output directory for pair files
+  newer than their configuration's cache found no other case; the 20 stale entries were removed
+  by hand (older entries carry no digest) and judged again.
