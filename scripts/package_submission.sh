@@ -48,7 +48,9 @@ EOF
 cat > "$root/run_track.sh" <<'EOF'
 #!/bin/bash
 # Generate one track's answers with the steering settings of this submission.
-# Usage: ./run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ru|de|ja]
+# Usage: ./run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ru|de|ja] [options]
+# Options after the T3 target go to scripts/run_steering.py, e.g. --batch-size 4, or --pairs en:de
+# -k 5 for a quick check.
 # T3 defaults to Russian, the target this submission picks (the best of the three for both models).
 # <data-dir> holds the questions as the starter kit lays them out (<data-dir>/validation/...).
 # Answers are written as <out-dir>/<model>/<track>/<setting>/<src>_to_<tgt>.json, in the kit's
@@ -56,6 +58,7 @@ cat > "$root/run_track.sh" <<'EOF'
 set -euo pipefail
 cd "$(dirname "$0")"
 model=$1; track=$2; data=$3; out=$4; t3=${5:-ru}
+shift $(( $# < 5 ? $# : 5 ))
 case $model in
   llama) m=Llama-3.1-8B-Instruct; means=vectors/$m-nobos.pt; extra=vectors/$m-nobos-neighbours.pt ;;
   tiny-aya) m=tiny-aya-global; means=vectors/$m.pt; extra=vectors/$m-neighbours.pt ;;
@@ -65,7 +68,7 @@ table=tables/$model.json
 [ "$track" = bonus ] && table=tables/${model}_bonus.json
 PYTHONPATH=src python scripts/run_steering.py --model "$model" --track "$track" --t3-target "$t3" \
   --data-dir "$data" --out "$out" --acts "$means" --extra-acts "$extra" \
-  --refusal-acts "vectors/$m-refusal.pt" --target-table "$table" --max-new-tokens 1024
+  --refusal-acts "vectors/$m-refusal.pt" --target-table "$table" --max-new-tokens 1024 "$@"
 EOF
 chmod +x "$root/run_track.sh"
 

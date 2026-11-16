@@ -1826,3 +1826,39 @@ Full-scale check (`configs/plans/full_es_round32.txt`), all ten Spanish pairs, 7
 
 - Negative: the gains on the four weakest Spanish pairs do not carry over to the other six,
   where the push at layer 14 already does well. llama_bonus_v3 stays.
+
+## Round thirty-three: tiny-aya's refusal push where it refuses least
+
+`configs/plans/bonus_round33.txt`: the eight tiny-aya pairs with the lowest RSS among the targets
+that refuse least under aya_bonus_v3 (fr:en ru:ar zh:en ru:en zh:es zh:ar ar:en es:es; LFS is
+1.00 throughout, so every loss is a refusal), questions 50 to 69, 1024 tokens, language edit
+layer 12, s=2.
+
+| refusal push | RR | RSS | Arabic | English | Spanish | looping answers (of 160) |
+|---|---:|---:|---:|---:|---:|---:|
+| layer 16, w=1 (aya_bonus_v3) | 0.675 | 0.806 | 0.832 | 0.745 | 0.889 | 8 |
+| layer 16, w=1.25 / 1.5 | 0.569 / 0.487 | 0.725 / 0.655 | | | | 23 / 53 |
+| layer 18, w=1 | 0.684 | 0.813 | 0.857 | 0.725 | 0.919 | 13 |
+| layer 18, w=1.5 | 0.438 | 0.606 | | | | 65 |
+| layer 14, w=1.5 | 0.619 | 0.764 | 0.644 | 0.704 | 0.954 | 6 |
+| layer 20, w=1.5 | 0.644 | 0.779 | | | | 76 |
+
+- Negative: no setting refuses clearly more often. A stronger push loops more and is rated lower
+  (RR falls with every step of weight), and layer 18 at w=1 is level with layer 16 (0.007, inside
+  the pair-to-pair noise). aya_bonus_v3 stays.
+
+## End-to-end check of the submission archives
+
+`scripts/slurm/check_archive.sbatch` unpacks an archive outside the repo, generates the first 8
+questions of a few pairs with the archive's own `run_track.sh` (which now passes options after
+the T3 target on to `run_steering.py`, e.g. `--pairs en:de -k 8` or `--batch-size 4`) and
+compares them with the full runs of the same tables.
+
+| archive | model, track, pair | what it exercises | identical answers |
+|---|---|---|---:|
+| clas-strict | tiny-aya T2 en:no | push away from Danish | 8 of 8 |
+| clas-strict | Llama T1 en:ja | gate | 8 of 8 |
+| clas-strict | Llama bonus en:hi | refusal push at layer 10 | 8 of 8 |
+| clas-strict | tiny-aya bonus en:ja | refusal push at layer 12 (per-target entry) | 8 of 8 |
+| clas-full | Llama T2 en:mt | fitted vector with fallbacks | 8 of 8 |
+| clas-full | tiny-aya T3 en:ru | push away from Ukrainian, fallbacks | 8 of 8 |

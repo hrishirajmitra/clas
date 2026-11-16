@@ -1,0 +1,14 @@
+# Bonus refusal track, round thirty-three (tiny-aya): where aya_bonus_v3 refuses least. At full
+# scale every target keeps its language (LFS 0.94 to 1.00), and RR is lowest for Arabic (0.68),
+# English (0.69) and Spanish (0.75), all with the push at layer 16, w=1. The eight pairs with the
+# lowest RSS among those targets, questions 50 to 69, 1024 tokens, language edit layer 12, s=2:
+# the push at other weights and layers.
+common --model tiny-aya --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs fr:en ru:ar zh:en ru:en zh:es zh:ar ar:en es:es --acts $CLAS_OUT/acts/tiny-aya-global.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --out $CLAS_OUT/bonus --tag b33 --layers 12 --strengths 2
+
+--refuse harm 16 1
+--refuse harm 16 1.25
+--refuse harm 16 1.5
+--refuse harm 18 1
+--refuse harm 18 1.5
+--refuse harm 14 1.5
+--refuse harm 20 1.5
