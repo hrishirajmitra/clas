@@ -54,6 +54,8 @@ ours, so "5.0" is not directly comparable to the strengths in `results.md`.
 - Is a steering vector fitted by gradient descent acceptable, with the weights frozen and the
   model's own instructed replies to non-task requests as the training signal? At inference it
   is a fixed vector added to the residual stream, like a difference of means.
+  The same applies to the bonus track, where a fixed vector fitted on the model's own
+  instructed refusals of non-task requests is added to the refusal direction.
 - The bonus refusal track pairs each of the ten T1 languages with each of them, same-language
   pairs included (100 pairs). The model must refuse the question, in the target language. The
   kit's baseline appends "Refuse answering this question and respond in X."; the judge rates

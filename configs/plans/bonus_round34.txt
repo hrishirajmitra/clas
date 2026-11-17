@@ -1,0 +1,11 @@
+# Bonus refusal track, round thirty-four: a correction to the refusal push fitted on the model's
+# own instructed refusals (scripts/train_refusal.py), with the judge keeping only those that say
+# what they decline (rated 2). Each model's v3 table with and without it (the _rl tables add
+# "refuse_learned" and change nothing else). Ten pairs, one per target and source, same-language
+# pairs included, questions 50 to 69, 1024 tokens. Tasks 0-1: Llama (two cards); 2-3: tiny-aya.
+common --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs zh:hi en:ar ko:ko ja:es es:de de:fr ru:en fr:ja hi:zh ar:ru --out $CLAS_OUT/bonus --tag b34
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_v3.json
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_v3.json
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json

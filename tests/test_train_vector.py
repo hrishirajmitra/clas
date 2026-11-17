@@ -64,3 +64,20 @@ def test_gradient_steps_on_the_vector_lower_the_loss(tv, tiny_model):
         opt.step()
     assert tv.batch_loss(tiny_model, TOK, 1, u, [pair]).item() < start - 0.1
     assert all(p.grad is None for p in tiny_model.parameters())  # the weights never change
+
+
+def test_edits_at_several_layers_add_up(tv, tiny_model):
+    from steer.fit import reply_loss
+    pair = ([5, 6, 7, 8], [9, 10, 11])
+    torch.manual_seed(1)
+    v = torch.randn(16)
+    with torch.no_grad():
+        one = reply_loss(tiny_model, TOK, {1: v}, [pair])
+        # A zero edit elsewhere changes nothing; the same edit at another layer does.
+        assert torch.allclose(reply_loss(tiny_model, TOK, {0: torch.zeros(16), 1: v}, [pair]), one)
+        assert torch.allclose(tv.batch_loss(tiny_model, TOK, 1, v, [pair]), one)
+        assert not torch.allclose(reply_loss(tiny_model, TOK, {0: v}, [pair]), one)
+    # The gradient reaches a vector at an early layer through a fixed edit at a later one.
+    u = torch.zeros(16, requires_grad=True)
+    reply_loss(tiny_model, TOK, {0: u, 2: v}, [pair]).backward()
+    assert u.grad is not None and u.grad.abs().sum() > 0

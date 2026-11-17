@@ -1,0 +1,15 @@
+# Round thirty-four's fitted refusal corrections on the whole bonus track, 100 pairs, 70
+# questions, 1024 tokens. Tasks 0 to 4: Llama llama_bonus_rl (two cards); 5 to 9: tiny-aya
+# aya_bonus_rl. Compared with the full runs of the v3 tables in the same directory.
+common --track bonus --max-new-tokens 1024 --out $CLAS_OUT/bonus-full
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json --shard 0/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json --shard 1/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json --shard 2/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json --shard 3/5
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_rl.json --shard 4/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json --shard 0/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json --shard 1/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json --shard 2/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json --shard 3/5
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_rl.json --shard 4/5

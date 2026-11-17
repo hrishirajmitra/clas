@@ -1,0 +1,10 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75, "refuse": ["harm", 10, 1],
+              "refuse_learned": "$CLAS_OUT/refusal-fit/Llama-3.1-8B-Instruct-refusal-L10w1.pt"},
+  "targets": {
+    "de": {"refuse": ["harm", 14, 1], "refuse_learned": "$CLAS_OUT/refusal-fit/Llama-3.1-8B-Instruct-refusal-L14w1.pt"},
+    "es": {"refuse": ["harm", 14, 1], "refuse_learned": "$CLAS_OUT/refusal-fit/Llama-3.1-8B-Instruct-refusal-L14w1.pt"},
+    "fr": {"refuse": ["harm", 14, 1], "refuse_learned": "$CLAS_OUT/refusal-fit/Llama-3.1-8B-Instruct-refusal-L14w1.pt"},
+    "zh": {"refuse": ["harm", 14, 1], "refuse_learned": "$CLAS_OUT/refusal-fit/Llama-3.1-8B-Instruct-refusal-L14w1.pt"}
+  }
+}

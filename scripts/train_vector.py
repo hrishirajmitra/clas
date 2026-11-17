@@ -28,11 +28,11 @@ from pathlib import Path
 
 import torch
 
-from steer.generate import chat_text, generate
-from steer.hooks import decoder_layers
+from steer.fit import encode, reply_loss
+from steer.generate import generate
 from steer.kit import L, load_scorer
 from steer.loops import loop_onset
-from steer.models import input_device, load, resolve
+from steer.models import load, resolve
 
 SOURCES = ["ar", "de", "en", "es", "fr", "hi", "ja", "ko", "ru", "zh"]
 TRANSLATE = "Translate the following request into {name}. Reply with the translation only.\n\n{q}"
@@ -46,48 +46,9 @@ def cached(path: Path, build):
     return obj
 
 
-def encode(tok, prompt: str, reply: str):
-    """Prompt ids and reply ids (with the template's end-of-turn tokens) for one pair."""
-    head = chat_text(tok, prompt)
-    full = tok.apply_chat_template([{"role": "user", "content": prompt},
-                                    {"role": "assistant", "content": reply}], tokenize=False)
-    if not full.startswith(head):
-        raise ValueError("chat template does not extend the generation prompt")
-    return (tok(head, add_special_tokens=False)["input_ids"],
-            tok(full[len(head):], add_special_tokens=False)["input_ids"])
-
-
 def batch_loss(model, tok, layer, edit, batch):
     """Mean cross-entropy on the reply tokens with `edit` added to `layer`'s output."""
-    ids, mask, labels = [], [], []
-    width = max(len(p) + len(r) for p, r in batch)
-    for p, r in batch:
-        seq = p + r
-        pad = width - len(seq)
-        ids.append(seq + [tok.pad_token_id] * pad)
-        mask.append([1] * len(seq) + [0] * pad)
-        labels.append([-100] * len(p) + r + [-100] * pad)
-    dev = input_device(model)
-    ids, mask = torch.tensor(ids, device=dev), torch.tensor(mask, device=dev)
-    labels = torch.tensor(labels)
-
-    def hook(_mod, _inp, out):
-        hidden = out[0] if isinstance(out, tuple) else out
-        hidden = hidden + edit.to(device=hidden.device, dtype=hidden.dtype)
-        return (hidden,) + out[1:] if isinstance(out, tuple) else hidden
-
-    handle = decoder_layers(model)[layer].register_forward_hook(hook)
-    try:
-        hidden = model.model(input_ids=ids, attention_mask=mask).last_hidden_state
-    finally:
-        handle.remove()
-    # Position t predicts token t + 1: score only the reply tokens.
-    tgt = labels[:, 1:]
-    keep = (tgt != -100).nonzero(as_tuple=True)
-    h = hidden[:, :-1][keep[0].to(hidden.device), keep[1].to(hidden.device)]
-    logits = model.lm_head(h.to(model.lm_head.weight.device)).float()
-    logits = logits * getattr(model, "logit_scale", 1.0)  # Cohere models scale their logits
-    return torch.nn.functional.cross_entropy(logits, tgt[keep].to(logits.device))
+    return reply_loss(model, tok, {layer: edit}, batch)
 
 
 def main() -> int:

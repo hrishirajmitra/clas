@@ -20,6 +20,8 @@ def test_fallback_overrides_parse_language_and_refusal_settings():
     assert parse("refuse=harm+14+0.75,refuse_steps=16") == {
         "refuse": ["harm", "14", "0.75"], "refuse_steps": 16}
     assert parse("refuse=none") == {"refuse": None}
+    assert parse("refuse=harm+12+0.75,refuse_learned=none") == {
+        "refuse": ["harm", "12", "0.75"], "refuse_learned": None}
 
 
 def test_reused_answers_are_taken_by_question_index(tmp_path):

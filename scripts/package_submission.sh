@@ -3,8 +3,8 @@
 # are). Nothing is written to the repo: the archive goes to $CLAS_OUT/submission/<name>.zip.
 # Usage: scripts/package_submission.sh <name> [llama table] [tiny-aya table] [llama bonus table]
 #        [tiny-aya bonus table]
-# Tables default to the current choices. A table entry with "learned" has its fitted-vector file
-# copied into the archive and its path rewritten to point there.
+# Tables default to the current choices. A table entry with "learned" or "refuse_learned" has its
+# fitted-vector file copied into the archive and its path rewritten to point there.
 set -euo pipefail
 name=$1
 llama=${2:-configs/targets/llama_v5.json}
@@ -37,10 +37,11 @@ for item in sys.argv[2:]:
     path, out = item.rsplit(":", 1)
     table = json.load(open(path))
     for entry in [table.get("default", {}), *table.get("targets", {}).values()]:
-        if entry.get("learned"):
-            src = os.path.expandvars(entry["learned"])
-            shutil.copy(src, os.path.join(root, "vectors", os.path.basename(src)))
-            entry["learned"] = "vectors/" + os.path.basename(src)
+        for key in ("learned", "refuse_learned"):
+            if entry.get(key):
+                src = os.path.expandvars(entry[key])
+                shutil.copy(src, os.path.join(root, "vectors", os.path.basename(src)))
+                entry[key] = "vectors/" + os.path.basename(src)
     json.dump(table, open(os.path.join(root, "tables", out + ".json"), "w"), indent=1)
     print(f"{out}: {path}")
 EOF
@@ -86,7 +87,8 @@ Each answer is generated from the unchanged prompt while forward hooks edit the 
 of a few decoder layers: a difference of language means (target minus source), or a one-sided
 "gate" that raises the state along that direction only as far as the target mean, sometimes with
 a push away from a confusable neighbour language. The bonus track adds a refusal direction
-(harmful minus harmless requests). Settings per target language are in `tables/`; the means are
+(harmful minus harmless requests), in some settings with a fixed correction vector fitted
+offline (weights frozen) so that the refusal says what it declines. Settings per target language are in `tables/`; the means are
 in `vectors/`. Model weights are downloaded from Hugging Face as usual.
 
     pip install -r requirements.txt

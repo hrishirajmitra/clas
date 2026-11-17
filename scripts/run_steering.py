@@ -34,6 +34,9 @@ instruction minus the same questions without it. In a table the key is "refuse":
 "refuse_steps"); refusing is decided in the first tokens of the reply. --refuse-from-last
 leaves the question's own positions alone and pushes from the last prompt position on (table key
 "refuse_from_last"), so the reply can still say what it declines.
+--refuse-learned FILE adds the correction fitted by scripts/train_refusal.py to the push (table
+key "refuse_learned"). It applies only where the push has the layer and weight it was fitted
+with; a fallback that moves the push uses the push alone.
 
 --learned FILE adds the per-target corrections fitted by scripts/train_vector.py at their layer:
 on top of a diffmean vector (whose layer and strength must match the fit's), or alone with
@@ -80,6 +83,8 @@ def parse_overrides(text: str) -> dict:
             out[key] = None if value == "none" else int(value)
         elif key == "refuse":  # "harm+14+0.75", or "none" to drop the refusal push
             out[key] = None if value == "none" else value.split("+")
+        elif key == "refuse_learned":
+            out[key] = None if value == "none" else value
         elif key in ("strength", "floor"):
             out[key] = float(value)
         else:
@@ -143,6 +148,8 @@ def main() -> int:
                    help="apply the refusal push on the prompt pass and the first N-1 tokens only")
     p.add_argument("--refuse-from-last", action="store_true",
                    help="apply the refusal push to the last prompt position and the reply only")
+    p.add_argument("--refuse-learned", default=None,
+                   help="correction to the refusal push fitted by scripts/train_refusal.py")
     p.add_argument("--refusal-acts", type=Path, default=None,
                    help="means from scripts/cache_refusal.py, needed by --refuse")
     p.add_argument("--learned", default=None,
@@ -200,7 +207,7 @@ def main() -> int:
         defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
                     "fallback": [], "refuse": None, "refuse_steps": None, "refuse_from_last": False,
-                    "learned": None, "keep_norm": False,
+                    "refuse_learned": None, "learned": None, "keep_norm": False,
                     **table.get("default", {})}
         per_target = {t: {**defaults, **over} for t, over in table.get("targets", {}).items()}
         configs = [(f"table-{args.target_table.stem}{tag}",
@@ -213,7 +220,7 @@ def main() -> int:
                 "fallback": [parse_overrides(item) for item in args.fallback],
                 "refuse": args.refuse, "refuse_steps": args.refuse_steps,
                 "refuse_from_last": args.refuse_from_last,
-                "learned": args.learned, "keep_norm": args.keep_norm}
+                "refuse_learned": args.refuse_learned, "learned": args.learned, "keep_norm": args.keep_norm}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
@@ -228,6 +235,8 @@ def main() -> int:
                f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
             + ("" if not args.refuse_steps else f"n{args.refuse_steps}") \
             + ("" if not args.refuse_from_last else "last") \
+            + ("" if not args.refuse_learned else
+               "_rl" + Path(args.refuse_learned).stem.rsplit("refusal", 1)[-1].strip("-")) \
             + ("" if not args.learned else
                "_lrn" + Path(args.learned).stem.rsplit("learned", 1)[-1].strip("-")) + tag
         layer_sets = [[l] for l in args.layers] if args.per_layer else [args.layers]
@@ -241,7 +250,7 @@ def main() -> int:
     track_dir = args.track if args.track != "t3" else f"t3/{args.t3_target}"
     model, tok = load(args.model)
     subspaces = {}  # (layer, rank) -> (basis, centre), built once for the clamp method
-    fits = {}  # path -> corrections from train_vector.py, loaded once
+    fits = {}  # path -> corrections from train_vector.py or train_refusal.py, loaded once
 
     def edits_for(src, tgt, cfg):
         edits = language_edits(src, tgt, cfg)
@@ -274,7 +283,15 @@ def main() -> int:
             if refusal is None:
                 raise ValueError("--refuse needs --refusal-acts")
             pos, neg = refusal_pairs[kind]
-            push = Add(weight * (refusal[pos][layer] - refusal[neg][layer]))
+            vec = weight * (refusal[pos][layer] - refusal[neg][layer])
+            if cfg.get("refuse_learned"):
+                path = os.path.expandvars(str(cfg["refuse_learned"]))
+                if path not in fits:
+                    fits[path] = torch.load(path)
+                fit = fits[path]
+                if fit["layer"] == layer and abs(fit["weight"] - weight) < 1e-6:
+                    vec = vec + fit["vector"].to(vec.dtype)
+            push = Add(vec)
             if cfg.get("refuse_from_last"):
                 push = FromLast(push)
             if cfg.get("refuse_steps"):

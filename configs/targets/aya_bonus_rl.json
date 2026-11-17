@@ -1,0 +1,9 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2, "refuse": ["harm", 16, 1],
+              "refuse_learned": "$CLAS_OUT/refusal-fit/tiny-aya-global-refusal-L16w1.pt"},
+  "targets": {
+    "ru": {"away": {"uk": 1}},
+    "ja": {"refuse": ["harm", 12, 2], "refuse_learned": "$CLAS_OUT/refusal-fit/tiny-aya-global-refusal-L12w2.pt"},
+    "ko": {"refuse": ["harm", 12, 2], "refuse_learned": "$CLAS_OUT/refusal-fit/tiny-aya-global-refusal-L12w2.pt"}
+  }
+}

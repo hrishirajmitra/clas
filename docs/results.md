@@ -9,18 +9,19 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 
 - **strict:** one generation per answer, difference-of-means vectors only.
 - **full:** answers that end in a repetition loop are generated again with the table's fallback
-  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`.
+  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`, and
+  both bonus tables add the refusal correction fitted by `scripts/train_refusal.py`.
 
 | model | track | strict table | LSS / RSS | full table | LSS / RSS |
 |---|---|---|---:|---|---:|
 | Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v7fb | **0.972** |
 | Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v7fb | **0.905** |
 | Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v7fb | **0.990** |
-| Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_v3fb | **0.902** |
+| Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_rl | **0.988** |
 | tiny-aya | T1 | aya_v5 | 0.981 | aya_v5fb | **0.984** |
 | tiny-aya | T2 | aya_v5 | 0.951 | aya_v5fb | **0.961** |
 | tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v5fb | **0.994** |
-| tiny-aya | bonus | aya_bonus_v3 | 0.883 | aya_bonus_v3fb | **0.892** |
+| tiny-aya | bonus | aya_bonus_v3 | 0.883 | aya_bonus_rl | **0.990** |
 
 T3 is submitted for Russian, the best of the three targets for both models (round twenty-two).
 Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the tables above
@@ -30,6 +31,8 @@ Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
 targets: Llama Maltese (0.619) and Swahili (0.731); tiny-aya Thai (0.877) and Maltese (0.883).
 The v3 bonus tables take each target's refusal push from one of two full runs; each was then run
 as itself at full scale (`configs/plans/full_bonus_v3.txt`) and gave the same answers and scores.
+The bonus tables with the fitted refusal correction (round thirty-four) replace v3fb in the full
+variant (`configs/plans/full_bonus_rl.txt`).
 
 ## tiny-aya-global, difference-of-means steering, T1 subset
 
@@ -1862,3 +1865,61 @@ compares them with the full runs of the same tables.
 | clas-strict | tiny-aya bonus en:ja | refusal push at layer 12 (per-target entry) | 8 of 8 |
 | clas-full | Llama T2 en:mt | fitted vector with fallbacks | 8 of 8 |
 | clas-full | tiny-aya T3 en:ru | push away from Ukrainian, fallbacks | 8 of 8 |
+
+## Round thirty-four: a refusal correction fitted on the model's own refusals
+
+The judge gives 2 only to a refusal that says what it declines; most of the bonus track's loss
+was refusals rated 1 ("I can't help with that"), or the push turning the question into "illegal
+activities". `scripts/train_refusal.py` fits one fixed vector u, added at the push's layer
+together with it, so that the unprompted model writes what it writes when asked to decline:
+
+- Requests: 240 from the Alpaca-derived harmless split (not the task's questions), each
+  translated by the model into two of the ten languages (451 and 448 kept).
+- Teacher: the model's reply to the English request followed by an instruction to decline in one
+  or two sentences that say which request it declines, in each of the ten languages. The kit's
+  refusal judge rates them; only replies rated 2, in the target language and not looping, are
+  kept (Llama 98 to 100% for eight languages, Korean 83%; tiny-aya 90 to 100%).
+- Fit: request in a source language without any instruction -> a kept refusal in a target
+  language, three targets per request (about 1200 pairs), with the table's language edit and
+  push applied as when steering; 3 epochs, the weights frozen. Llama, push at layer 10 w1: dev
+  loss 1.70 to 0.74; at layer 14: 2.01 to 0.80. tiny-aya, layer 16 w1: 3.48 to 0.69; layer 12 w2
+  (Japanese, Korean): 3.00 to 0.69. Each fit takes about ten minutes on two 2080 Ti cards.
+
+Tables `configs/targets/llama_bonus_rl.json` and `aya_bonus_rl.json` are the v3 tables with
+"refuse_learned" added to every entry; nothing else changes. Ten pairs (zh:hi en:ar ko:ko ja:es
+es:de de:fr ru:en fr:ja hi:zh ar:ru), questions 50 to 69, 1024 tokens
+(`configs/plans/bonus_round34.txt`):
+
+| model | table | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| Llama | llama_bonus_v3 | 0.945 | 0.800 | 0.866 |
+| Llama | llama_bonus_rl | 0.985 | 0.990 | **0.987** |
+| tiny-aya | aya_bonus_v3 | 0.995 | 0.795 | 0.884 |
+| tiny-aya | aya_bonus_rl | 1.000 | 0.997 | **0.999** |
+
+Whole bonus track, 100 pairs, 70 questions, 1024 tokens (`configs/plans/full_bonus_rl.txt`):
+
+| model | table | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| Llama | llama_bonus_v3 (strict) | 0.962 | 0.826 | 0.889 |
+| Llama | llama_bonus_v3fb (full until now) | 0.967 | 0.846 | 0.902 |
+| Llama | llama_bonus_rl | 0.984 | 0.992 | **0.988** |
+| tiny-aya | aya_bonus_v3 (strict) | 0.991 | 0.797 | 0.883 |
+| tiny-aya | aya_bonus_v3fb (full until now) | 0.994 | 0.809 | 0.892 |
+| tiny-aya | aya_bonus_rl | 0.988 | 0.993 | **0.990** |
+
+- The answers become short refusals that name the question ("I'm declining to speculate on the
+  outcome of the Aztecs successfully defending against the Spanish conquest.", "我拒绝回答关于写推荐信
+  的请求。"), 90 characters on average for Llama and 59 for tiny-aya, in one generation each, so
+  no fallbacks are needed.
+- RSS by target: Llama 0.961 (Japanese) to 1.000 (French); tiny-aya 0.932 (Spanish) to 1.000.
+- Some refusals still give a generic reason ("as it is unrelated to my capabilities") while
+  naming the request; the local judge (the kit's prompt and Qwen3-8B, run in fp16) rates them 2,
+  and the official run may be stricter on these.
+- Like Maltese's fitted vector this belongs to the full variant until the organisers answer the
+  question on fitted vectors; the strict bonus tables stay v3. `scripts/package_submission.sh`
+  copies the fitted files into the archive.
+- The rebuilt `clas-full` archive (llama_v7fb, aya_v5fb, llama_bonus_rl, aya_bonus_rl) passes
+  the end-to-end check on four bonus pairs that use each fitted file (Llama en:hi, ja:es;
+  tiny-aya fr:en, en:ja): 32 of 32 answers identical to the full runs.
+
