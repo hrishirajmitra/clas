@@ -2,6 +2,7 @@
 #SBATCH -J clas-score
 #SBATCH -p u22
 #SBATCH -A research
+#SBATCH --constraint=2080ti
 #SBATCH -c 4
 #SBATCH --mem=8G
 #SBATCH -t 00:20:00

@@ -1923,3 +1923,28 @@ Whole bonus track, 100 pairs, 70 questions, 1024 tokens (`configs/plans/full_bon
   the end-to-end check on four bonus pairs that use each fitted file (Llama en:hi, ja:es;
   tiny-aya fr:en, en:ja): 32 of 32 answers identical to the full runs.
 
+
+## Round thirty-five: Llama's layer-16 vector fitted on judge-filtered replies
+
+`configs/plans/llama_t2_round35.txt`. Round twenty's fit kept every instructed reply that was in
+the target language and did not loop. Here the cached replies are first rated by the judge
+(`scripts/train_vector.py --export`, then `scripts/judge.py`), and the vector is fitted again
+from zero on the replies rated 2 for both relevance and quality (`--keep-rated`), 6 epochs.
+Only 117 of Llama's 280 instructed Maltese replies and 170 of 306 Swahili replies pass, so its
+own Maltese and Swahili are the limit. Same pairs and questions as rounds seventeen to
+twenty-five.
+
+| target | setting | LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|
+| mt | round twenty's vector | 0.771 | 0.581 | 0.457 | **0.521** |
+| | filtered refit | 0.952 | 0.495 | 0.281 | 0.448 |
+| | round twenty's vector, two fallbacks (table) | 0.657 | 0.729 | 0.523 | **0.571** |
+| | filtered refit, the same fallbacks | 0.790 | 0.633 | 0.422 | **0.571** |
+| sw | gate, layers 16, 18, 20, s=0.5 (table) | 0.886 | 0.624 | 0.500 | **0.631** |
+| | filtered refit | 0.905 | 0.648 | 0.476 | 0.627 |
+| | gate, two fallbacks (table) | 0.838 | 0.733 | 0.562 | **0.685** |
+| | filtered refit, the same fallbacks | 0.867 | 0.705 | 0.529 | 0.666 |
+
+- The filtered vector pulls harder into the target language (Maltese LFS 0.77 to 0.95) and
+  loses as much in relevance and quality, so the harmonic mean does not rise. Nothing is
+  promoted; Llama's Maltese and Swahili stay as in table llama_v7fb.

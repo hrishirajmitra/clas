@@ -2,6 +2,7 @@
 #SBATCH -J clas-cpu
 #SBATCH -p u22
 #SBATCH -A research
+#SBATCH --constraint=2080ti
 #SBATCH -c 2
 #SBATCH --mem=8G
 #SBATCH -t 00:30:00
