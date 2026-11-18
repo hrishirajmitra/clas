@@ -4,6 +4,7 @@ carry a gradient; the weights never change (scripts/train_vector.py, scripts/tra
 """
 
 import torch
+from torch.nn.attention import SDPBackend, sdpa_kernel
 
 from .generate import chat_text
 from .hooks import decoder_layers
@@ -46,7 +47,10 @@ def reply_loss(model, tok, edits: dict, batch):
     layers = decoder_layers(model)
     handles = [layers[l].register_forward_hook(hook_for(e)) for l, e in edits.items()]
     try:
-        hidden = model.model(input_ids=ids, attention_mask=mask).last_hidden_state
+        # The 2080 Ti cards cannot run the FlashAttention kernel, which PyTorch sometimes picks
+        # for unpadded inputs; the other two kernels give the same result.
+        with sdpa_kernel([SDPBackend.EFFICIENT_ATTENTION, SDPBackend.MATH]):
+            hidden = model.model(input_ids=ids, attention_mask=mask).last_hidden_state
     finally:
         for h in handles:
             h.remove()

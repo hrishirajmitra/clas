@@ -1,0 +1,12 @@
+# tiny-aya at full scale with round thirty-seven's winners. Table aya_v7fb: aya_v6fb with
+# fitted corrections on top of layer 12 s=2 for Swahili, Turkish, Norwegian (T2) and Hindi (T1);
+# their first fallback drops the correction. Only those targets' pairs are new; the other T2
+# answers come from the aya_v6fb run and the other T1 answers from aya_v5fb (--reuse).
+common --model tiny-aya --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --target-table configs/targets/aya_v7fb.json --out $CLAS_OUT/final
+
+--track t2 --pairs ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw
+--track t2 --pairs ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr
+--track t2 --pairs ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no
+--track t2 --pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi  --reuse $CLAS_OUT/final/tiny-aya-global/t2/table-aya_v6fb
+--track t1 --pairs ar:hi de:hi en:hi es:hi fr:hi ja:hi ko:hi ru:hi zh:hi
+--track t1 --pairs ar:ar de:ar en:ar es:ar fr:ar ja:ar ko:ar ru:ar zh:ar ar:de de:de en:de es:de fr:de ja:de ko:de ru:de zh:de ar:en de:en en:en es:en fr:en ja:en ko:en ru:en zh:en ar:es de:es en:es es:es fr:es ja:es ko:es ru:es zh:es ar:fr de:fr en:fr es:fr fr:fr ja:fr ko:fr ru:fr zh:fr ar:ja de:ja en:ja es:ja fr:ja ja:ja ko:ja ru:ja zh:ja ar:ko de:ko en:ko es:ko fr:ko ja:ko ko:ko ru:ko zh:ko ar:ru de:ru en:ru es:ru fr:ru ja:ru ko:ru ru:ru zh:ru hi:ar hi:de hi:en hi:es hi:fr hi:ja hi:ko hi:ru hi:zh ar:zh de:zh en:zh es:zh fr:zh ja:zh ko:zh ru:zh zh:zh  --reuse $CLAS_OUT/final/tiny-aya-global/t1/table-aya_v5fb

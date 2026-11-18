@@ -1,0 +1,15 @@
+# tiny-aya, round thirty-seven: fitted corrections for its other targets, each on top of its
+# table setting (round thirty-six lifted Maltese 0.830 to 0.973 and Thai 0.801 to 0.914 this
+# way). Fits: sw, tr, no, cs and T1 hi on top of layer 12 s=2 ($CLAS_OUT/learned-aya2); el, T1
+# zh, ja, ko and T3 ru on top of layer 20 s=1 ($CLAS_OUT/learned-aya3); 320 requests, 4 epochs.
+# Tested where there is something to gain: each target's three weakest sources at full scale,
+# questions 0 to 34, no fallbacks. Czech, Greek, Korean and Russian are at 0.97 to 0.99 already
+# and are not tested. The reference rows reuse the strict final run's answers (table aya_v5).
+common --model tiny-aya -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --out $CLAS_OUT/learned-gen --tag r37
+
+--track t2 --pairs en:sw zh:sw ja:sw zh:tr ru:tr es:tr es:no en:no ja:no --target-table configs/targets/aya_v5.json --reuse $CLAS_OUT/final/tiny-aya-global/t2/table-aya_v5
+--track t1 --pairs ru:hi es:hi en:hi ru:zh ja:zh es:zh ar:ja zh:ja ru:ja --target-table configs/targets/aya_v5.json --reuse $CLAS_OUT/final/tiny-aya-global/t1/table-aya_v5
+--track t2 --pairs en:sw zh:sw ja:sw zh:tr ru:tr es:tr --method diffmean --layers 12 --strengths 2 --learned $CLAS_OUT/learned-aya2/tiny-aya-global-learned-L12s2.pt
+--track t2 --pairs es:no en:no ja:no --method diffmean --layers 12 --strengths 2 --away da=1 --learned $CLAS_OUT/learned-aya2/tiny-aya-global-learned-L12s2.pt
+--track t1 --pairs ru:hi es:hi en:hi --method diffmean --layers 12 --strengths 2 --learned $CLAS_OUT/learned-aya2/tiny-aya-global-learned-L12s2.pt
+--track t1 --pairs ru:zh ja:zh es:zh ar:ja zh:ja ru:ja --method diffmean --layers 20 --strengths 1 --learned $CLAS_OUT/learned-aya3/tiny-aya-global-learned-L20s1.pt

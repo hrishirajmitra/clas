@@ -40,8 +40,11 @@ for item in sys.argv[2:]:
         for key in ("learned", "refuse_learned"):
             if entry.get(key):
                 src = os.path.expandvars(entry[key])
-                shutil.copy(src, os.path.join(root, "vectors", os.path.basename(src)))
-                entry[key] = "vectors/" + os.path.basename(src)
+                # Fits from different runs can share a file name; the run directory keeps
+                # them apart (learned-aya/...-L12s2.pt and learned-aya2/...-L12s2.pt).
+                name = os.path.basename(os.path.dirname(src)) + "-" + os.path.basename(src)
+                shutil.copy(src, os.path.join(root, "vectors", name))
+                entry[key] = "vectors/" + name
     json.dump(table, open(os.path.join(root, "tables", out + ".json"), "w"), indent=1)
     print(f"{out}: {path}")
 EOF

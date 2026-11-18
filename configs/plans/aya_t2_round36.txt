@@ -1,0 +1,18 @@
+# tiny-aya, round thirty-six: fitted vectors (scripts/train_vector.py) for its weakest T2 targets,
+# Thai (LQ 0.749 at full scale), Maltese (LFS 0.789) and Persian (LFS 0.880). Llama's fitted
+# vectors were limited by its own instructed Maltese; tiny-aya follows "Respond in X." almost
+# always (LSS 0.964 asked directly), so its instructed replies are a better teacher. Fits
+# (work $CLAS_OUT/learned-aya, 320 requests, 4 epochs): the vector alone at layer 20, and
+# corrections on top of layer 20 s=1 (Thai's and Maltese's table setting) and layer 12 s=2
+# (Persian's). Each target's three weakest sources at full scale, questions 0 to 34, no
+# fallbacks; the reference row reuses the strict final run's answers (table aya_v5).
+common --model tiny-aya --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --out $CLAS_OUT/learned-gen --tag r36 --pairs en:th zh:th es:th zh:mt ja:mt hi:mt en:fa ko:fa ar:fa
+
+--target-table configs/targets/aya_v5.json --reuse $CLAS_OUT/final/tiny-aya-global/t2/table-aya_v5
+--method learned --layers 20 --strengths 1 --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s0.pt
+--method diffmean --layers 20 --strengths 1 --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt
+--method diffmean --layers 12 --strengths 2 --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L12s2.pt
+# Maltese's misses at full scale are mostly English answers (95 of 148) and Italian (17): the
+# table's setting with a push away from English.
+--method diffmean --layers 20 --strengths 1 --away en=0.5 --pairs zh:mt ja:mt hi:mt
+--method diffmean --layers 20 --strengths 1 --away en=1 --pairs zh:mt ja:mt hi:mt

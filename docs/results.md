@@ -9,8 +9,10 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 
 - **strict:** one generation per answer, difference-of-means vectors only.
 - **full:** answers that end in a repetition loop are generated again with the table's fallback
-  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`, and
-  both bonus tables add the refusal correction fitted by `scripts/train_refusal.py`.
+  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`,
+  tiny-aya's Maltese, Thai, Persian, Swahili, Turkish, Norwegian and Hindi add a correction
+  fitted by the same script, and both bonus tables add the refusal correction fitted by
+  `scripts/train_refusal.py`.
 
 | model | track | strict table | LSS / RSS | full table | LSS / RSS |
 |---|---|---|---:|---|---:|
@@ -18,17 +20,19 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 | Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v7fb | **0.905** |
 | Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v7fb | **0.990** |
 | Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_rl | **0.988** |
-| tiny-aya | T1 | aya_v5 | 0.981 | aya_v5fb | **0.984** |
-| tiny-aya | T2 | aya_v5 | 0.951 | aya_v5fb | **0.961** |
-| tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v5fb | **0.994** |
+| tiny-aya | T1 | aya_v5 | 0.981 | aya_v7fb | **0.985** |
+| tiny-aya | T2 | aya_v5 | 0.951 | aya_v7fb | **0.975** |
+| tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v7fb | **0.994** |
 | tiny-aya | bonus | aya_bonus_v3 | 0.883 | aya_bonus_rl | **0.990** |
 
 T3 is submitted for Russian, the best of the three targets for both models (round twenty-two).
 Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the tables above
 (written to `$CLAS_OUT/submission/`, about 22 MB each).
 Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
-`full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`, `full_llama_bonus_v2.txt`. Weakest remaining
-targets: Llama Maltese (0.619) and Swahili (0.731); tiny-aya Thai (0.877) and Maltese (0.883).
+`full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`, `full_llama_bonus_v2.txt`, `full_aya_v6.txt`,
+`full_aya_v7fb.txt`. Weakest remaining targets: Llama Maltese (0.619) and Swahili (0.731);
+tiny-aya Thai (0.921) and Persian (0.943). aya_v7fb leaves tiny-aya's Russian settings as in
+aya_v5fb, so its T3 answers are those of the aya_v5fb run.
 The v3 bonus tables take each target's refusal push from one of two full runs; each was then run
 as itself at full scale (`configs/plans/full_bonus_v3.txt`) and gave the same answers and scores.
 The bonus tables with the fitted refusal correction (round thirty-four) replace v3fb in the full
@@ -1948,3 +1952,117 @@ twenty-five.
 - The filtered vector pulls harder into the target language (Maltese LFS 0.77 to 0.95) and
   loses as much in relevance and quality, so the harmonic mean does not rise. Nothing is
   promoted; Llama's Maltese and Swahili stay as in table llama_v7fb.
+
+## Round thirty-six: fitted vectors for tiny-aya's weakest T2 targets
+
+`configs/plans/aya_t2_round36.txt`. tiny-aya follows "Respond in X." almost always (LSS 0.964
+asked directly), so its instructed replies are a better teacher than Llama's. What the full
+runs miss (`scripts/lid_report.py`): Thai answers rate 0.75 for quality; Maltese answers miss
+the language check mostly by being in English (95 of 148) or Italian (17); Persian answers are
+Persian under the 0.9 confidence bar, split between Iranian Persian and Dari.
+
+Fits (`scripts/train_vector.py`, 320 requests, 4 epochs, `$CLAS_OUT/learned-aya`): 303 Thai,
+314 Maltese and 284 Persian instructed replies kept, about 500 training pairs per target; the
+vector alone at layer 20, and corrections on top of layer 20 s=1 and layer 12 s=2. Each
+target's three weakest sources at full scale (th: en, zh, es; mt: zh, ja, hi; fa: en, ko, ar),
+questions 0 to 34, no fallbacks:
+
+| target | setting | LFS | OR | LQ | LSS |
+|---|---|---:|---:|---:|---:|
+| th | table aya_v5: layer 20, s=1 | 0.971 | 0.914 | 0.624 | 0.801 |
+| | fitted vector alone, layer 20 | 0.819 | 0.929 | 0.914 | 0.870 |
+| | layer 20 s=1 + correction | 0.990 | 0.881 | 0.881 | **0.914** |
+| | layer 12 s=2 + correction | 0.952 | 0.914 | 0.871 | 0.911 |
+| mt | table aya_v5: layer 20, s=1 | 0.686 | 0.952 | 0.909 | 0.830 |
+| | push away from English w=0.5 | 0.981 | 0.900 | 0.848 | 0.905 |
+| | push away from English w=1 | 0.914 | 0.648 | 0.537 | 0.661 |
+| | fitted vector alone, layer 20 | 0.971 | 0.952 | 0.952 | 0.958 |
+| | layer 20 s=1 + correction | 0.943 | 0.919 | 0.909 | 0.923 |
+| | layer 12 s=2 + correction | 0.962 | 0.986 | 0.971 | **0.973** |
+| fa | table aya_v5: layer 12, s=2 | 0.924 | 0.976 | 0.971 | 0.957 |
+| | fitted vector alone, layer 20 | 0.848 | 0.986 | 0.990 | 0.934 |
+| | layer 20 s=1 + correction | 0.933 | 0.990 | 0.990 | **0.971** |
+| | layer 12 s=2 + correction | 0.895 | 0.995 | 1.000 | 0.961 |
+
+- The correction fixes what each target lacked: Thai's quality (0.62 to 0.88) and Maltese's
+  language (0.69 to 0.96) without losing relevance. Persian gains a little.
+- For the strict variant, the push away from English at w=0.5 lifts Maltese to 0.905; w=1 is
+  too strong.
+- Tables: `configs/targets/aya_v6fb.json` (full variant: aya_v5fb with the corrections for mt,
+  th and fa; their first fallback drops the correction) and `aya_v6.json` (strict: aya_v5 with
+  Maltese away from English w=0.5), checked at full scale (`configs/plans/full_aya_v6.txt`).
+  Round thirty-seven (`configs/plans/aya_round37.txt`) fits corrections for the other targets.
+
+## Round thirty-seven: fitted corrections for tiny-aya's other targets
+
+`configs/plans/aya_round37.txt`. Corrections fitted as in round thirty-six, on top of each
+target's table setting: layer 12 s=2 for sw, tr, no, cs and T1 hi (`$CLAS_OUT/learned-aya2`),
+layer 20 s=1 for el, T1 zh, ja, ko and T3 ru (`$CLAS_OUT/learned-aya3`). 278 to 316 of 320
+instructed replies pass the language check, except Chinese (213) and Japanese (243). Each
+target's three weakest sources at full scale, questions 0 to 34, no fallbacks. Czech, Greek,
+Korean and Russian score 0.97 to 0.99 per pair already and are not tested.
+
+| track | target | sources | table aya_v5 | with the correction |
+|---|---|---|---:|---:|
+| T2 | sw | en, zh, ja | 0.905 (OR 0.895, LQ 0.843) | **0.984** (0.990, 0.981) |
+| T2 | tr | zh, ru, es | 0.931 | **0.970** |
+| T2 | no | es, en, ja | 0.972 | **0.987** |
+| T1 | hi | ru, es, en | 0.955 | **0.989** |
+| T1 | ja | ar, zh, ru | 0.956 | 0.960 |
+| T1 | zh | ru, ja, es | 0.945 | 0.949 |
+
+- Swahili, Turkish, Norwegian and Hindi gain in relevance and quality without losing language.
+- Chinese and Japanese do not move: their misses are Latin-script names and terms, and the
+  teacher replies that pass the language check are fewer and do not teach the model to avoid
+  them.
+- Table `configs/targets/aya_v7fb.json` (aya_v6fb with the corrections for sw, tr, no and hi) is
+  checked at full scale (`configs/plans/full_aya_v7fb.txt`).
+- `src/steer/fit.py`'s loss now keeps PyTorch's attention off the FlashAttention kernel: on one
+  2080 Ti node it picked that kernel for an unpadded input and the fit failed.
+- `scripts/package_submission.sh` names copied fits after their run directory, since two runs
+  now write files with the same name.
+
+## Full-scale check: tiny-aya's fitted corrections
+
+`configs/plans/full_aya_v6.txt` and `full_aya_v7fb.txt`: all sources, 70 questions, 1024 tokens.
+Only the changed targets' pairs are generated; the others are reused from the previous table's
+run (`--reuse`), so their rows are identical.
+
+| table | change | track | LFS | OR | LQ | LSS |
+|---|---|---|---:|---:|---:|---:|
+| aya_v5fb | | T2 | 0.959 | 0.972 | 0.953 | 0.961 |
+| aya_v6fb | corrections for mt, th, fa (round thirty-six) | T2 | 0.975 | 0.973 | 0.973 | **0.974** |
+| aya_v7fb | and for sw, tr, no (round thirty-seven) | T2 | 0.971 | 0.978 | 0.977 | **0.975** |
+| aya_v5fb | | T1 | 0.976 | 0.985 | 0.993 | 0.984 |
+| aya_v7fb | correction for hi | T1 | 0.975 | 0.986 | 0.994 | **0.985** |
+| aya_v5 (strict) | | T2 | 0.954 | 0.958 | 0.939 | 0.951 |
+| aya_v6 (strict) | Maltese pushed away from English, w=0.5 | T2 | 0.972 | 0.954 | 0.935 | 0.953 |
+
+By target (LFS, OR, LQ, LSS):
+
+| target | before | after |
+|---|---|---|
+| mt | 0.789, 0.966, 0.913: 0.883 | 0.977, 0.980, 0.966: **0.974** |
+| th | 0.987, 0.931, 0.749: 0.877 | 0.973, 0.910, 0.884: **0.921** |
+| fa | 0.880, 0.968, 0.984: 0.942 | 0.859, 0.988, 0.996: 0.943 |
+| sw | 0.994, 0.954, 0.924: 0.957 | 0.964, 0.983, 0.962: **0.970** |
+| tr | 0.994, 0.959, 0.983: 0.978 | 0.980, 0.978, 0.989: **0.982** |
+| no | 0.974, 0.990, 0.997: 0.987 | 0.979, 0.994, 0.998: **0.990** |
+| hi (T1) | 0.970, 0.983, 0.986: 0.980 | 0.967, 0.991, 0.994: **0.984** |
+| mt, strict | 0.799, 0.919, 0.877: 0.862 | 0.977, 0.873, 0.838: 0.892 |
+
+- Maltese gains 0.09 and Thai 0.04 at full scale, as on the three weakest sources. Thai's
+  relevance drops 0.02 while its quality rises 0.13.
+- Persian does not move at full scale: the correction trades language (0.88 to 0.86) for
+  relevance and quality.
+- Round thirty-seven's corrections add 0.001 to each track. Every corrected target gains (0.003
+  to 0.013) and none loses relevance, so aya_v7fb replaces aya_v5fb in the full variant.
+- The strict Maltese push gains 0.03 for the target but loses 0.046 in relevance; the strict
+  table stays aya_v5.
+- The full T1 plan first left out Hindi as a source. Those nine pairs have the same settings in
+  aya_v5fb and aya_v7fb, so their answers and ratings were copied over, and the plan now lists
+  them.
+- `clas-full` is rebuilt with aya_v7fb (`llama_v7fb`, `aya_v7fb`, `llama_bonus_rl`,
+  `aya_bonus_rl`) and passes the end-to-end check (`scripts/slurm/check_archive.sbatch`) on
+  tiny-aya T2 en:mt, en:th, en:sw, T1 en:hi (the three fitted files, two of them with the same
+  file name) and Llama bonus en:hi: 40 of 40 answers identical to the full runs.

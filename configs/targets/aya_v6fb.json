@@ -1,0 +1,15 @@
+{
+  "default": {"method": "diffmean", "layers": [12], "strength": 2, "fallback": [{"strength": 1.5}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+  "targets": {
+    "ru": {"layers": [20], "strength": 1, "away": {"uk": 1}, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "ja": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "ko": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "zh": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "el": {"layers": [20], "strength": 1, "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "mt": {"learned": "$CLAS_OUT/learned-aya/tiny-aya-global-learned-L12s2.pt", "fallback": [{"strength": 1.5, "learned": null}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "th": {"layers": [20], "strength": 1, "learned": "$CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt", "fallback": [{"strength": 0.75, "learned": null}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "fa": {"layers": [20], "strength": 1, "learned": "$CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt", "fallback": [{"strength": 0.75, "learned": null}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "cs": {"away": {"sk": 0.5}},
+    "no": {"away": {"da": 1}}
+  }
+}
