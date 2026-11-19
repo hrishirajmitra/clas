@@ -1,0 +1,18 @@
+# Bonus refusal track, round thirty-nine: a hedge for the strict variant, which has no fitted
+# vectors. The fitted refusal correction (round thirty-four) mostly makes refusals say what they
+# decline; here a difference of means does the same job: requests with an instruction to decline
+# and name the request, minus the same requests with the kit's refusal sentence ("name",
+# scripts/cache_refusal.py, $CLAS_OUT/acts-name). Its norm is close to the harm direction's at the
+# layers the v3 tables push, so it is added at each target's push layer with weight 0.5 and 1
+# (tables *_bonus_nm05 and *_bonus_nm1: v3 plus that push). Same ten pairs and questions as round
+# thirty-four, whose v3 rows are the reference. Tasks 0-1: Llama (two cards); 2-3: tiny-aya.
+common --track bonus --first-question 50 -k 20 --max-new-tokens 1024 --pairs zh:hi en:ar ko:ko ja:es es:de de:fr ru:en fr:ja hi:zh ar:ru --out $CLAS_OUT/bonus --tag b39
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts-name/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_nm05.json
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --refusal-acts $CLAS_OUT/acts-name/Llama-3.1-8B-Instruct-refusal.pt --target-table configs/targets/llama_bonus_nm1.json
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts-name/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_nm05.json
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts-name/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_nm1.json
+# tiny-aya gains with the weight (v3 0.884, w=0.5 0.905, w=1 0.913) and Llama loses (0.866,
+# 0.846, 0.758): tiny-aya again with w=1.5 and 2 (tasks 4-5).
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts-name/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_nm15.json
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts-name/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_nm2.json

@@ -10,29 +10,30 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 - **strict:** one generation per answer, difference-of-means vectors only.
 - **full:** answers that end in a repetition loop are generated again with the table's fallback
   settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`,
-  tiny-aya's Maltese, Thai, Persian, Swahili, Turkish, Norwegian and Hindi add a correction
-  fitted by the same script, and both bonus tables add the refusal correction fitted by
-  `scripts/train_refusal.py`.
+  and a correction fitted by the same script is added for Llama's Ukrainian and for tiny-aya's
+  Maltese, Thai, Persian, Swahili, Turkish, Norwegian and Hindi; both bonus tables add the
+  refusal correction fitted by `scripts/train_refusal.py`.
 
 | model | track | strict table | LSS / RSS | full table | LSS / RSS |
 |---|---|---|---:|---|---:|
-| Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v7fb | **0.972** |
-| Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v7fb | **0.905** |
-| Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v7fb | **0.990** |
+| Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v8fb | **0.972** |
+| Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v8fb | **0.906** |
+| Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v8fb | **0.990** |
 | Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_rl | **0.988** |
 | tiny-aya | T1 | aya_v5 | 0.981 | aya_v7fb | **0.985** |
 | tiny-aya | T2 | aya_v5 | 0.951 | aya_v7fb | **0.975** |
 | tiny-aya | T3, Russian | aya_v5 | 0.992 | aya_v7fb | **0.994** |
-| tiny-aya | bonus | aya_bonus_v3 | 0.883 | aya_bonus_rl | **0.990** |
+| tiny-aya | bonus | aya_bonus_nm15 | 0.913 | aya_bonus_rl | **0.990** |
 
 T3 is submitted for Russian, the best of the three targets for both models (round twenty-two).
 Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the tables above
 (written to `$CLAS_OUT/submission/`, about 22 MB each).
 Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
 `full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`, `full_llama_bonus_v2.txt`, `full_aya_v6.txt`,
-`full_aya_v7fb.txt`. Weakest remaining targets: Llama Maltese (0.619) and Swahili (0.731);
-tiny-aya Thai (0.921) and Persian (0.943). aya_v7fb leaves tiny-aya's Russian settings as in
-aya_v5fb, so its T3 answers are those of the aya_v5fb run.
+`full_aya_v7fb.txt`, `full_aya_bonus_nm15.txt`, `full_llama_v8fb.txt`. Weakest remaining
+targets: Llama Maltese (0.619) and Swahili (0.731); tiny-aya Thai (0.921) and Persian (0.943).
+aya_v7fb and llama_v8fb leave the Russian settings as they were, so their T3 answers are those
+of the aya_v5fb and llama_v7fb runs.
 The v3 bonus tables take each target's refusal push from one of two full runs; each was then run
 as itself at full scale (`configs/plans/full_bonus_v3.txt`) and gave the same answers and scores.
 The bonus tables with the fitted refusal correction (round thirty-four) replace v3fb in the full
@@ -2066,3 +2067,92 @@ By target (LFS, OR, LQ, LSS):
   `aya_bonus_rl`) and passes the end-to-end check (`scripts/slurm/check_archive.sbatch`) on
   tiny-aya T2 en:mt, en:th, en:sw, T1 en:hi (the three fitted files, two of them with the same
   file name) and Llama bonus en:hi: 40 of 40 answers identical to the full runs.
+
+## Round thirty-eight: Llama's corrections on top of its default setting
+
+`configs/plans/llama_round38.txt`. Round twenty fitted Llama vectors that replace the edit; here,
+as for tiny-aya in rounds thirty-six and thirty-seven, the correction is fitted on top of the
+default setting (layer 20, DiffMean s=0.75). The targets are those where Llama follows "Respond
+in X." well. Teacher replies are judge-filtered (`scripts/train_vector.py --export`, which now
+builds the replies first, then `--keep-rated`), 320 requests, 4 epochs: T2 el, fa, tr, uk
+(`$CLAS_OUT/learned4`), T1 ja, zh, ar, ko (`$CLAS_OUT/learned5`). Replies rated 2 for relevance
+and quality: 211 (zh) to 283 (tr, uk) of 320. Each target's three weakest sources at full scale,
+questions 0 to 34, no fallbacks; the reference is the strict final run (table llama_v5).
+
+| track | target | sources | table llama_v5 | with the correction |
+|---|---|---|---:|---:|
+| T2 | el | hi, ja, ko | 0.883 (gate) | **0.915** |
+| T2 | uk | en, hi, es | 0.911 | **0.970** |
+| T2 | tr | hi, en, zh | **0.931** (gate) | 0.896 |
+| T2 | fa | en, ja, hi | **0.817** (gate, away from Dari) | 0.780; away from Dari 0.820 |
+| T1 | ar | en, hi, ko | **0.901** (gate) | 0.789 |
+| T1 | ja | en, es, hi | 0.865 (gate) | 0.868 |
+| T1 | ko | en, es, ar | **0.895** (gate) | 0.848 |
+| T1 | zh | ja, ar, en | **0.940** | 0.864 |
+
+- Greek and Ukrainian gain in relevance and quality (Ukrainian 0.91 / 0.87 to 0.97 / 0.95).
+  Elsewhere the correction costs language (Chinese LFS 0.88 to 0.73, Persian 0.75 to 0.68) or
+  quality (Arabic LQ 0.86 to 0.65). Llama's instructed replies pass the filter as often as
+  tiny-aya's, so the teacher is not what limits it here.
+- Full scale (`configs/plans/full_llama_v8fb.txt`, all sources, 70 questions, with
+  fallbacks), against table llama_v7fb:
+
+  | target | llama_v7fb | with the correction |
+  |---|---|---|
+  | el | 0.959, 0.960, 0.917: **0.945** | 0.961, 0.956, 0.867: 0.926 |
+  | uk | 0.969, 0.967, 0.966: 0.967 | 0.990, 0.966, 0.971: **0.976** |
+
+  Greek's gain on its weakest sources was over the strict table, without fallbacks, and does
+  not hold against llama_v7fb, whose fallbacks already help Greek; with the correction its
+  quality falls. Table `configs/targets/llama_v8fb.json` keeps only Ukrainian's correction
+  (its first fallback drops it). T2 0.905 to **0.906**, with no target lower, so it replaces
+  llama_v7fb in the full variant; its Greek answers are llama_v7fb's (the run with the Greek
+  correction is kept as table-llama_v8elfb). T1 and T3 have no Ukrainian target, so their
+  answers are llama_v7fb's.
+- `clas-full` rebuilt with llama_v8fb passes the end-to-end check on Llama T2 en:uk (the fitted
+  file) and en:el: 16 of 16 answers identical to the full run.
+
+## Round thirty-nine: a refusal that names the request, without a fitted vector
+
+`configs/plans/bonus_round39.txt`. A hedge for the strict variant in case fitted vectors are not
+allowed: the fitted refusal correction (round thirty-four) mostly makes refusals say what they
+decline. Here a difference of means is meant to do the same. `scripts/cache_refusal.py` adds
+two sets on the harmless requests: `named` (with `scripts/train_refusal.py`'s instruction to
+decline and say what is declined, without the language part) and `generic` (with the kit's
+refusal sentence). Existing sets are kept as they are. `scripts/run_steering.py` takes this
+"name" direction as a second refusal push; a table's `refuse` can now hold a list of pushes.
+At the layers the v3 tables push, |named - generic| is close to |harmful - harmless| (Llama
+layer 12: 3.8 and 4.5; tiny-aya layer 16: 19.2 and 22.7). The push is added at each target's
+push layer. Round thirty-four's ten pairs, questions 50 to 69:
+
+| model | table | LFS | RR | RSS |
+|---|---|---:|---:|---:|
+| Llama | v3 (strict) | 0.945 | 0.800 | **0.866** |
+| | + name push, w=0.5 | 0.955 | 0.760 | 0.846 |
+| | + name push, w=1 | 0.915 | 0.647 | 0.758 |
+| tiny-aya | v3 (strict) | 0.995 | 0.795 | 0.884 |
+| | + name push, w=0.5 | 0.995 | 0.830 | 0.905 |
+| | + name push, w=1 | 1.000 | 0.840 | 0.913 |
+| | + name push, w=1.5 | 1.000 | 0.865 | **0.928** |
+| | + name push, w=2 | 0.975 | 0.818 | 0.889 |
+
+Full scale (`configs/plans/full_aya_bonus_nm15.txt`, 100 pairs, 70 questions):
+
+| table | LFS | RR | RSS |
+|---|---:|---:|---:|
+| aya_bonus_v3 | 0.991 | 0.797 | 0.883 |
+| aya_bonus_nm15 | 0.991 | 0.845 | **0.913** |
+| aya_bonus_rl (full variant, fitted) | 0.988 | 0.993 | 0.990 |
+
+- tiny-aya's refusals with the push more often say what they decline. At full scale RR rises
+  for eight of ten targets (Arabic 0.68 to 0.88, Russian 0.80 to 0.89) and falls for German
+  (0.82 to 0.79) and Hindi (0.94 to 0.93). aya_bonus_nm15 replaces aya_bonus_v3 in the strict
+  variant.
+- Llama's refusals stay generic ("I can't help with that.") and fewer of them pass, so its
+  strict table stays llama_bonus_v3. The fitted correction remains far ahead for both models.
+- The tiny-aya means file in `$CLAS_OUT/acts` is now the extended one from `$CLAS_OUT/acts-name`
+  (the original four sets unchanged), so the archives carry the "name" means.
+- `clas-strict` is rebuilt with aya_bonus_nm15 and `clas-full` with the extended means file;
+  the end-to-end check gives 32 of 32 answers identical to the full runs (strict tiny-aya bonus
+  en:ja, de:ru; full tiny-aya bonus fr:en, en:ja). Before the switch, `clas-strict` rebuilt with
+  the list-valued refusal code passed on Llama bonus en:hi and tiny-aya bonus en:ja (16 of 16).

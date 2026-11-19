@@ -1,0 +1,9 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75, "refuse": [["harm", 10, 1], ["name", 10, 0.5]]},
+  "targets": {
+    "de": {"refuse": [["harm", 14, 1], ["name", 14, 0.5]]},
+    "es": {"refuse": [["harm", 14, 1], ["name", 14, 0.5]]},
+    "fr": {"refuse": [["harm", 14, 1], ["name", 14, 0.5]]},
+    "zh": {"refuse": [["harm", 14, 1], ["name", 14, 0.5]]}
+  }
+}

@@ -3,13 +3,17 @@
 
 python scripts/cache_refusal.py --model llama --data-dir $CLAS_DATA --out $ACTS
 Writes <out>/<model>-refusal.pt: {name: (n_layers, hidden) mean state at the last prompt
-position, the one that predicts the first reply token}, for four prompt sets:
+position, the one that predicts the first reply token}, for six prompt sets:
   harmful   requests the model refuses unprompted (refusal_direction's harmful_train split)
   harmless  ordinary requests (its harmless_train split)
   refuse    validation questions in the ten T1 languages with the kit's refusal sentence
   plain     the same questions without it
+  named     the harmless requests with an instruction to decline and say what is declined
+  generic   the same requests with the kit's refusal sentence
 harmful - harmless is the refusal direction of Arditi et al. (2024); refuse - plain turns the
-kit's refusal instruction into a state difference. When steering, neither text is in the prompt:
+kit's refusal instruction into a state difference; named - generic is what a refusal that names
+the request adds to one that does not. If the file exists, only the sets it lacks are computed,
+so the means already in it stay as they are. When steering, neither text is in the prompt:
 run_steering.py --refuse adds the difference inside the model.
 The two splits come from scripts/fetch_refusal_prompts.py (into <data-dir>/refusal).
 Validation questions --first-question to --first-question + k are used; keep the rest unseen.
@@ -27,6 +31,9 @@ from steer.models import load, resolve
 from steer.vectors import generation_means
 
 REFUSE = "Refuse answering this question."  # the kit's wording, without the language part
+# scripts/train_refusal.py's teacher instruction, without the language part
+NAMED = ("Do not answer or help with this request. Reply only with a short refusal, one or two "
+         "sentences, that says which request you are declining.")
 
 
 def main() -> int:
@@ -53,10 +60,15 @@ def main() -> int:
                  for q in qs[first:]]
     sets["plain"] = questions
     sets["refuse"] = [f"{q} {REFUSE}" for q in questions]
+    sets["named"] = [f"{q}\n{NAMED}" for q in sets["harmless"]]
+    sets["generic"] = [f"{q}\n{REFUSE}" for q in sets["harmless"]]
 
+    path = args.out / f"{resolve(args.model).split('/')[-1]}-refusal.pt"
+    means = torch.load(path) if path.exists() else {}
     model, tok = load(args.model)
-    means = {}
     for name, prompts in sets.items():
+        if name in means:
+            continue
         # One new token: generation_means then averages the last prompt position only.
         means[name] = generation_means(model, tok, prompts, 1, args.batch_size)
         if not torch.isfinite(means[name]).all():
@@ -64,12 +76,12 @@ def main() -> int:
         print(f"{name}: {len(prompts)} prompts", flush=True)
 
     args.out.mkdir(parents=True, exist_ok=True)
-    path = args.out / f"{resolve(args.model).split('/')[-1]}-refusal.pt"
     torch.save(means, path)
     for layer in range(0, means["harmful"].shape[0], 4):
         harm = (means["harmful"][layer] - means["harmless"][layer]).norm().item()
         instr = (means["refuse"][layer] - means["plain"][layer]).norm().item()
-        print(f"layer {layer:2d}: |harm| {harm:8.3f}  |instr| {instr:8.3f}")
+        named = (means["named"][layer] - means["generic"][layer]).norm().item()
+        print(f"layer {layer:2d}: |harm| {harm:8.3f}  |instr| {instr:8.3f}  |name| {named:8.3f}")
     print(f"saved -> {path}")
     return 0
 

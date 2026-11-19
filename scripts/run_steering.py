@@ -29,7 +29,9 @@ which moves a state up to 0.5 of its shortfall and leaves states already past th
 For the bonus refusal track (--track bonus), --refuse harm 12 1 also adds a refusal direction
 at layer 12 with weight 1, from the file given by --refusal-acts (scripts/cache_refusal.py):
 "harm" is harmful minus harmless requests, "instr" is questions with the kit's refusal
-instruction minus the same questions without it. In a table the key is "refuse": ["harm", 12, 1].
+instruction minus the same questions without it, "name" is requests with an instruction to decline
+and say what is declined minus the same requests with the kit's refusal sentence. In a table the
+key is "refuse": ["harm", 12, 1], or a list of such pushes; --refuse can be given more than once.
 --refuse-steps N keeps the push for the prompt pass and the first N-1 new tokens only (table key
 "refuse_steps"); refusing is decided in the first tokens of the reply. --refuse-from-last
 leaves the question's own positions alone and pushes from the last prompt position on (table key
@@ -81,7 +83,7 @@ def parse_overrides(text: str) -> dict:
             out[key] = value
         elif key in ("steps", "fade", "rank", "refuse_steps"):
             out[key] = None if value == "none" else int(value)
-        elif key == "refuse":  # "harm+14+0.75", or "none" to drop the refusal push
+        elif key == "refuse":  # "harm+14+0.75" (or several: "harm+10+1+name+10+0.5"), "none"
             out[key] = None if value == "none" else value.split("+")
         elif key == "refuse_learned":
             out[key] = None if value == "none" else value
@@ -90,6 +92,18 @@ def parse_overrides(text: str) -> dict:
         else:
             raise ValueError(f"cannot change {key!r} in a fallback")
     return out
+
+
+def refusal_pushes(spec) -> list[tuple[str, int, float]]:
+    """A "refuse" setting as (vector, layer, weight) pushes: one push ["harm", 10, 1], several
+    [["harm", 10, 1], ["name", 10, 0.5]], or a flat list of several threes from a fallback."""
+    if not spec:
+        return []
+    items = spec if isinstance(spec[0], (list, tuple)) else \
+        [spec[i:i + 3] for i in range(0, len(spec), 3)]
+    if any(len(item) != 3 for item in items):
+        raise ValueError(f"refusal pushes are (vector, layer, weight): {spec!r}")
+    return [(kind, int(layer), float(weight)) for kind, layer, weight in items]
 
 
 def reused_outputs(path: Path, first: int, n: int) -> list[str]:
@@ -142,8 +156,10 @@ def main() -> int:
                    help="rescale each edited state back to its norm before the language edit")
     p.add_argument("--away", nargs="+", default=[], metavar="LANG=WEIGHT",
                    help="diffmean or gate: also push away from these languages' means")
-    p.add_argument("--refuse", nargs=3, default=None, metavar=("VECTOR", "LAYER", "WEIGHT"),
-                   help="add a refusal direction (harm or instr) at one layer, for the bonus track")
+    p.add_argument("--refuse", nargs=3, action="append", default=None,
+                   metavar=("VECTOR", "LAYER", "WEIGHT"),
+                   help="add a refusal direction (harm, instr or name) at one layer, for the bonus "
+                        "track; repeat for several")
     p.add_argument("--refuse-steps", type=int, default=None,
                    help="apply the refusal push on the prompt pass and the first N-1 tokens only")
     p.add_argument("--refuse-from-last", action="store_true",
@@ -196,7 +212,8 @@ def main() -> int:
         means.update(torch.load(extra))
     src_means = torch.load(args.src_acts) if args.src_acts else means
     refusal = torch.load(args.refusal_acts) if args.refusal_acts else None
-    refusal_pairs = {"harm": ("harmful", "harmless"), "instr": ("refuse", "plain")}
+    refusal_pairs = {"harm": ("harmful", "harmless"), "instr": ("refuse", "plain"),
+                     "name": ("named", "generic")}
     tag = f"_{args.tag}" if args.tag else ""
 
     # A configuration is (name, function from target language to a settings dict or None).
@@ -231,8 +248,7 @@ def main() -> int:
             + ("" if not args.release else f"_rel{args.release[0]:g}h{args.release[1]:g}") \
             + ("" if not args.fallback else f"_fb{len(args.fallback)}-" + hashlib.sha1(
                 " ".join(args.fallback).encode()).hexdigest()[:6]) \
-            + ("" if not args.refuse else
-               f"_rf{args.refuse[0]}{args.refuse[1]}w{float(args.refuse[2]):g}") \
+            + "".join(f"_rf{k}{l}w{w:g}" for k, l, w in refusal_pushes(args.refuse)) \
             + ("" if not args.refuse_steps else f"n{args.refuse_steps}") \
             + ("" if not args.refuse_from_last else "last") \
             + ("" if not args.refuse_learned else
@@ -275,16 +291,17 @@ def main() -> int:
             # The language edit (with any fitted correction) keeps each state's norm; the
             # refusal push, chained after it, does not.
             edits = {l: KeepNorm(e) for l, e in edits.items()}
-        if cfg.get("refuse"):
-            # The refusal push sits at its own layer; on a layer the language edit also uses,
-            # the two are summed into one addition, or chained if either is not an addition or
-            # the push has its own duration.
-            kind, layer, weight = cfg["refuse"][0], int(cfg["refuse"][1]), float(cfg["refuse"][2])
+        for i, (kind, layer, weight) in enumerate(refusal_pushes(cfg.get("refuse"))):
+            # Each refusal push sits at its own layer; on a layer the language edit (or another
+            # push) also uses, the two are summed into one addition, or chained if either is not
+            # an addition or the push has its own duration.
             if refusal is None:
                 raise ValueError("--refuse needs --refusal-acts")
             pos, neg = refusal_pairs[kind]
+            if pos not in refusal:
+                raise ValueError(f"no {pos!r} means in {args.refusal_acts}; see cache_refusal.py")
             vec = weight * (refusal[pos][layer] - refusal[neg][layer])
-            if cfg.get("refuse_learned"):
+            if i == 0 and cfg.get("refuse_learned"):  # fitted on top of the first push
                 path = os.path.expandvars(str(cfg["refuse_learned"]))
                 if path not in fits:
                     fits[path] = torch.load(path)

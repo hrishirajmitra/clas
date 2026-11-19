@@ -10,7 +10,7 @@ name=$1
 llama=${2:-configs/targets/llama_v5.json}
 aya=${3:-configs/targets/aya_v5.json}
 llama_bonus=${4:-configs/targets/llama_bonus_v3.json}
-aya_bonus=${5:-configs/targets/aya_bonus_v3.json}
+aya_bonus=${5:-configs/targets/aya_bonus_nm15.json}
 acts=${CLAS_OUT:?set CLAS_OUT}/acts
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT

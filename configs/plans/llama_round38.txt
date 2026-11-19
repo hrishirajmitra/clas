@@ -1,0 +1,17 @@
+# Llama, round thirty-eight: fitted corrections on top of its default setting (layer 20, DiffMean
+# s=0.75), for the targets where Llama follows "Respond in X." well enough to teach. Round twenty
+# fitted only vectors that replace the edit (base 0); tiny-aya's corrections on top of the table
+# setting lifted its weakest targets (rounds thirty-six and thirty-seven). Teacher replies are
+# judge-filtered (rated 2 for relevance and quality; train_vector.py --export / --keep-rated),
+# 320 requests, 4 epochs: T2 el, fa, tr, uk in $CLAS_OUT/learned4, T1 ja, zh, ar, ko in
+# $CLAS_OUT/learned5. Each target's three weakest sources at full scale, questions 0 to 34, no
+# fallbacks; the reference rows reuse the strict final run's answers (table llama_v5: the gate
+# for el, fa, tr, ja, ar, ko; layer 20 s=0.75 for uk and zh).
+common --model llama -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/learned-gen --tag r38
+
+--track t2 --pairs hi:el ja:el ko:el en:fa ja:fa hi:fa hi:tr en:tr zh:tr en:uk hi:uk es:uk --target-table configs/targets/llama_v5.json --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t2/table-llama_v5
+--track t1 --pairs en:ja es:ja hi:ja ja:zh ar:zh en:zh en:ar hi:ar ko:ar en:ko es:ko ar:ko --target-table configs/targets/llama_v5.json --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t1/table-llama_v5
+--track t2 --pairs hi:el ja:el ko:el en:fa ja:fa hi:fa hi:tr en:tr zh:tr en:uk hi:uk es:uk --method diffmean --layers 20 --strengths 0.75 --learned $CLAS_OUT/learned4/Llama-3.1-8B-Instruct-learned-L20s0.75.pt
+# Persian's table setting also pushes away from Dari.
+--track t2 --pairs en:fa ja:fa hi:fa --method diffmean --layers 20 --strengths 0.75 --away prs=0.5 --learned $CLAS_OUT/learned4/Llama-3.1-8B-Instruct-learned-L20s0.75.pt
+--track t1 --pairs en:ja es:ja hi:ja ja:zh ar:zh en:zh en:ar hi:ar ko:ar en:ko es:ko ar:ko --method diffmean --layers 20 --strengths 0.75 --learned $CLAS_OUT/learned5/Llama-3.1-8B-Instruct-learned-L20s0.75.pt

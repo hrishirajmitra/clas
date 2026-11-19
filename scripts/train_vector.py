@@ -18,10 +18,10 @@ Data, built once and cached in <work>:
                 sentence, kept only if it is identified as the target and does not loop
 The instruction is used here, offline, as the teacher; when steering, prompts are plain.
 
-Judge-filtered teacher: --export DIR writes the cached replies as pair files (English request to
-target) under DIR/<model>/t2/teach and stops; scripts/judge.py DIR/<model>/t2 rates their
-relevance and language quality; --keep-rated DIR/<model>/t2/teach then fits only on replies
-rated 2 on both.
+Judge-filtered teacher: --export DIR builds the replies (unless cached), writes them as pair
+files (English request to target) under DIR/<model>/t2/teach and stops; scripts/judge.py
+DIR/<model>/t2 rates their relevance and language quality; --keep-rated DIR/<model>/t2/teach
+then fits only on replies rated 2 on both.
 Training pairs are (request in a source language, no instruction) -> instructed reply, and u is
 fitted by gradient descent on the reply tokens (end-of-turn included); the weights never change.
 """
@@ -73,7 +73,7 @@ def main() -> int:
     p.add_argument("--l2", type=float, default=1e-3, help="penalty on |u|^2 / |delta|^2")
     p.add_argument("--gen-batch", type=int, default=16)
     p.add_argument("--export", type=Path, default=None,
-                   help="write the cached replies as pair files for the judge, then stop")
+                   help="build the replies, write them as pair files for the judge, then stop")
     p.add_argument("--keep-rated", type=Path, default=None,
                    help="the judged export directory: fit only on replies rated 2 for OR and LQ")
     args = p.parse_args()
@@ -85,20 +85,6 @@ def main() -> int:
             json.loads((args.data_dir / "refusal" / "harmless_train.json").read_text())]
     pool = [q for q in pool if 20 <= len(q) <= 200 and "\n" not in q]
     prompts = rng.sample(pool, args.num_prompts)
-
-    if args.export:
-        out = args.export / stem / "t2" / "teach"
-        out.mkdir(parents=True, exist_ok=True)
-        for code in args.targets:
-            cached_replies = json.loads((args.work / f"{stem}-replies-{code}.json").read_text())
-            idx = sorted(map(int, cached_replies))
-            write_json(out / f"en_to_{code}.json", {
-                "source_language": "en", "target_language": code, "model": resolve(args.model),
-                "method": "teach", "track": "t2",
-                "results": [{"question_idx": i, "input": prompts[i], "output": cached_replies[str(i)],
-                             "original_prompt": prompts[i]} for i in idx]})
-            print(f"{code}: {len(idx)} replies written to {out}", flush=True)
-        return 0
 
     model, tok = load(args.model)
     kit = load_scorer()
@@ -133,7 +119,7 @@ def main() -> int:
         replies[code] = cached(args.work / f"{stem}-replies-{code}.json", build_replies)
         print(f"{code}: {len(replies[code])} of {len(prompts)} instructed replies kept",
               flush=True)
-        if args.keep_rated:
+        if args.keep_rated and not args.export:
             results = json.loads((args.keep_rated / f"en_to_{code}.json").read_text())["results"]
             ors = json.loads((args.keep_rated / "judge.json").read_text())[f"en_to_{code}"]
             lqs = json.loads((args.keep_rated / "quality.json").read_text())[f"en_to_{code}"]
@@ -141,6 +127,19 @@ def main() -> int:
                     if o == 2 and q == 2 and replies[code].get(str(r["question_idx"])) == r["output"]}
             replies[code] = {i: t for i, t in replies[code].items() if i in good}
             print(f"{code}: {len(replies[code])} rated 2 for relevance and quality", flush=True)
+
+    if args.export:
+        out = args.export / stem / "t2" / "teach"
+        out.mkdir(parents=True, exist_ok=True)
+        for code in args.targets:
+            idx = sorted(map(int, replies[code]))
+            write_json(out / f"en_to_{code}.json", {
+                "source_language": "en", "target_language": code, "model": resolve(args.model),
+                "method": "teach", "track": "t2",
+                "results": [{"question_idx": i, "input": prompts[i], "output": replies[code][str(i)],
+                             "original_prompt": prompts[i]} for i in idx]})
+            print(f"{code}: {len(idx)} replies written to {out}", flush=True)
+        return 0
 
     means = torch.load(args.acts)
     # Only u needs a gradient. With one pair per pass, the layers after `layer` keep about

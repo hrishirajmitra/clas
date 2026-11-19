@@ -1,0 +1,11 @@
+# tiny-aya's strict bonus table with round thirty-nine's push towards refusals that name the
+# request (aya_bonus_nm15: aya_bonus_v3 plus the "name" difference of means at each target's push
+# layer, weight 1.5; ten pairs 0.884 to 0.928). Whole bonus track, 100 pairs, 70 questions, 1024
+# tokens, against aya_bonus_v3 (0.883 at full scale). Tasks 0 to 4, one card each.
+common --track bonus --max-new-tokens 1024 --out $CLAS_OUT/bonus-full --model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --refusal-acts $CLAS_OUT/acts-name/tiny-aya-global-refusal.pt --target-table configs/targets/aya_bonus_nm15.json
+
+--shard 0/5
+--shard 1/5
+--shard 2/5
+--shard 3/5
+--shard 4/5

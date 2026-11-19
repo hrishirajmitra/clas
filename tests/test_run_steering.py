@@ -24,6 +24,24 @@ def test_fallback_overrides_parse_language_and_refusal_settings():
         "refuse": ["harm", "12", "0.75"], "refuse_learned": None}
 
 
+def test_refusal_pushes_accept_one_push_a_list_or_a_flat_fallback():
+    pushes = load_script().refusal_pushes
+    assert pushes(None) == []
+    assert pushes(["harm", 10, 1]) == [("harm", 10, 1.0)]
+    assert pushes([["harm", "10", "1"], ["name", 10, 0.5]]) == [("harm", 10, 1.0),
+                                                              ("name", 10, 0.5)]
+    # a fallback's "harm+10+1+name+14+0.5" and --refuse given twice
+    assert pushes(["harm", "10", "1", "name", "14", "0.5"]) == [("harm", 10, 1.0),
+                                                                ("name", 14, 0.5)]
+    assert pushes([["harm", "10", "1"]]) == [("harm", 10, 1.0)]
+    try:
+        pushes(["harm", "10"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a push without a weight should be rejected")
+
+
 def test_reused_answers_are_taken_by_question_index(tmp_path):
     import json
     import pytest
