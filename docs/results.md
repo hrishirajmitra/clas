@@ -2156,3 +2156,26 @@ Full scale (`configs/plans/full_aya_bonus_nm15.txt`, 100 pairs, 70 questions):
   the end-to-end check gives 32 of 32 answers identical to the full runs (strict tiny-aya bonus
   en:ja, de:ru; full tiny-aya bonus fr:en, en:ja). Before the switch, `clas-strict` rebuilt with
   the list-valued refusal code passed on Llama bonus en:hi and tiny-aya bonus en:ja (16 of 16).
+
+## Round forty: tiny-aya's Thai and Persian
+
+`configs/plans/aya_round40.txt`. tiny-aya's two weakest T2 targets in table aya_v7fb are Thai
+(0.921, quality 0.88) and Persian (0.943, language 0.86: answers labelled Dari or under the
+confidence bar). Both use layer 20 s=1 plus round thirty-six's correction, which was fitted on
+every instructed reply that passed the language check. Tried here: the correction refitted on
+the replies the judge rates 2 for relevance and quality (`$CLAS_OUT/learned-aya4`, same requests,
+4 epochs), and for Persian a push away from Dari on top. Each target's three weakest sources in
+the aya_v7fb run, questions 0 to 34, no fallbacks:
+
+| target | sources | table setting | away from Dari w=0.5 / w=1 | refitted | refitted, away w=0.5 |
+|---|---|---:|---:|---:|---:|
+| th | en, ja, ar | **0.902** | | 0.883 | |
+| fa | es, de, ja | 0.924 | 0.936 / **0.940** | **0.940** | 0.932 |
+
+- The filtered teacher does not help Thai: relevance and quality fall (0.87 to 0.85).
+- For Persian, the push away from Dari matches the refitted correction without a new fitted
+  file. Table `configs/targets/aya_v8fb.json` is aya_v7fb with Persian also pushed away from
+  Dari (w=1; its fallbacks keep the push). Full scale (`configs/plans/full_aya_v8fb.txt`, the
+  other targets' answers from the aya_v7fb run): Persian 0.943 to 0.948 (LFS 0.86 to 0.88, OR
+  0.988 to 0.983), T2 0.975 to 0.976. That is below the +0.01 the tables need to change, so
+  aya_v7fb stays in the full variant.

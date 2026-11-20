@@ -1,0 +1,8 @@
+# tiny-aya T2 at full scale with round forty's change. Table aya_v8fb: aya_v7fb with Persian
+# also pushed away from Dari (w=1; its fallbacks keep the push). Only Persian's pairs are new;
+# the other T2 answers come from the aya_v7fb run (--reuse). T1 is unchanged.
+common --model tiny-aya --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --target-table configs/targets/aya_v8fb.json --out $CLAS_OUT/final
+
+--pairs ar:fa de:fa en:fa es:fa fr:fa
+--pairs hi:fa ja:fa ko:fa ru:fa zh:fa
+--pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el ar:mt de:mt en:mt es:mt fr:mt hi:mt ja:mt ko:mt ru:mt zh:mt ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi --reuse $CLAS_OUT/final/tiny-aya-global/t2/table-aya_v7fb

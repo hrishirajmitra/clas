@@ -1,0 +1,16 @@
+# tiny-aya, round forty: its two weakest T2 targets in table aya_v7fb, Thai (0.921: quality 0.88)
+# and Persian (0.943: language 0.86, answers labelled Dari or under the confidence bar). Both use
+# layer 20 s=1 plus round thirty-six's correction, fitted on every instructed reply that passed
+# the language check. Here (a) the correction refitted on the replies the judge rates 2 for
+# relevance and quality ($CLAS_OUT/learned-aya4, train_vector.py --export / --keep-rated, same
+# requests, 4 epochs), and (b) for Persian, a push away from Dari on top (round fourteen tried
+# it without the correction). Each target's three weakest sources in the aya_v7fb run, questions
+# 0 to 34, no fallbacks; row 0 is the table's main setting. The refitted file has the same name
+# as the first, so its rows carry the tag r40f.
+common --model tiny-aya --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --out $CLAS_OUT/learned-gen --tag r40 --method diffmean --layers 20 --strengths 1
+
+--pairs en:th ja:th ar:th es:fa de:fa ja:fa --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt
+--pairs es:fa de:fa ja:fa --away prs=0.5 --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt
+--pairs es:fa de:fa ja:fa --away prs=1 --learned $CLAS_OUT/learned-aya/tiny-aya-global-learned-L20s1.pt
+--pairs en:th ja:th ar:th es:fa de:fa ja:fa --tag r40f --learned $CLAS_OUT/learned-aya4/tiny-aya-global-learned-L20s1.pt
+--pairs es:fa de:fa ja:fa --away prs=0.5 --tag r40f --learned $CLAS_OUT/learned-aya4/tiny-aya-global-learned-L20s1.pt
