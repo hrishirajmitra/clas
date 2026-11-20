@@ -1,0 +1,14 @@
+# Llama, round forty-three: a sparse edit as a hedge for the strict variant (no fitted vectors,
+# one generation per answer). Following Zhong et al. (arXiv 2510.07213, Llama-3.1-8B, layer 21,
+# K=400), only the K coordinates of the residual state where the target and source language
+# means differ most are moved to the target mean's values (method sparse, --dims K); every other
+# coordinate is left alone. The strict table's weakest T2 targets (llama_v5: Maltese 0.480,
+# Persian 0.874, Swahili, Greek 0.930), each target's three weakest sources in the strict run,
+# questions 0 to 34, no fallbacks; the reference reuses the strict final run's answers.
+common --model llama --track t2 -k 35 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --out $CLAS_OUT/learned-gen --tag r43 --pairs ko:mt hi:mt ar:mt hi:sw ko:sw en:sw en:fa ja:fa hi:fa hi:el ja:el ko:el
+
+--target-table configs/targets/llama_v5.json --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t2/table-llama_v5
+--method sparse --layers 21 --dims 200 --strengths 1
+--method sparse --layers 21 --dims 400 --strengths 1
+--method sparse --layers 21 --dims 800 --strengths 1
+--method sparse --layers 16 --dims 400 --strengths 1

@@ -53,10 +53,12 @@ cat > "$root/run_track.sh" <<'EOF'
 #!/bin/bash
 # Generate one track's answers with the steering settings of this submission.
 # Usage: ./run_track.sh <llama|tiny-aya> <t1|t2|t3|bonus> <data-dir> <out-dir> [ru|de|ja] [options]
-# Options after the T3 target go to scripts/run_steering.py, e.g. --batch-size 4, or --pairs en:de
-# -k 5 for a quick check.
+# Options after the T3 target go to scripts/run_steering.py, e.g. --batch-size 4, --pairs en:de
+# -k 5 for a quick check, or --questions-dir <dir> when the questions (<code>.txt) are not in
+# <data-dir>/validation (a test split).
 # T3 defaults to Russian, the target this submission picks (the best of the three for both models).
-# <data-dir> holds the questions as the starter kit lays them out (<data-dir>/validation/...).
+# <data-dir> holds the questions as the starter kit lays them out (<data-dir>/validation/...);
+# --questions-dir overrides it.
 # Answers are written as <out-dir>/<model>/<track>/<setting>/<src>_to_<tgt>.json, in the kit's
 # format. No instruction is added to any prompt; generation is greedy, up to 1024 new tokens.
 set -euo pipefail
@@ -77,10 +79,12 @@ EOF
 chmod +x "$root/run_track.sh"
 
 cat > "$root/requirements.txt" <<'EOF'
-torch
-transformers>=5
-accelerate>=1.14
-huggingface_hub>=0.23
+torch>=2.10,<2.11
+transformers==5.19.0
+tokenizers==0.23.3
+accelerate==1.15.0
+huggingface_hub==2.2.0
+safetensors==0.8.0
 EOF
 
 cat > "$root/README.md" <<'EOF'
@@ -97,6 +101,12 @@ in `vectors/`. Model weights are downloaded from Hugging Face as usual.
     pip install -r requirements.txt
     ./run_track.sh llama t1 <data-dir> <out-dir>
     ./run_track.sh tiny-aya t3 <data-dir> <out-dir> ru
+    ./run_track.sh llama t2 <data-dir> <out-dir> ru --questions-dir <test-questions-dir>
+
+The questions are read from `<data-dir>/validation/<code>.txt` unless `--questions-dir` names
+another directory of `<code>.txt` files. The package versions in `requirements.txt` are the ones
+the answers were generated and checked with; generation is greedy, so other versions can change
+the text.
 
 Llama-3.1-8B-Instruct runs in fp16 and is spread over the visible GPUs; tiny-aya-global fits on
 one 11 GB card.

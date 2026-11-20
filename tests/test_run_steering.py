@@ -53,3 +53,10 @@ def test_reused_answers_are_taken_by_question_index(tmp_path):
     assert reused(path, 51, 1) == ["a51"]
     with pytest.raises(ValueError):
         reused(path, 50, 4)
+
+
+def test_questions_come_from_the_validation_split_unless_a_directory_is_given():
+    qdir = load_script().question_dir
+    assert qdir("data", None) == Path("data/validation")
+    assert qdir("data", "elsewhere/test") == Path("elsewhere/test")
+    assert qdir(None, "elsewhere/test") == Path("elsewhere/test")

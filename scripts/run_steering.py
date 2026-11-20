@@ -10,7 +10,8 @@ with --per-layer each layer in --layers is its own single-layer configuration.
 Methods: "diffmean" adds (target mean - source mean); "clamp" moves the state's coordinates
 inside the language subspace toward the target language's (source-agnostic); "gate" moves the
 state along the source-to-target direction only as far as the target mean, and not at all
-once it is there.
+once it is there; "sparse" (with --dims K) moves only the K coordinates where the target and
+source means differ most toward the target mean's values (no push away from a neighbour).
 Schedule: --prompt-mode, --steps, --fade and --floor set where and for how long the edit is
 applied.
 
@@ -67,7 +68,7 @@ from steer.generate import generate
 from steer.kit import L, load_questions, write_json
 from steer.loops import loop_onset
 from steer.models import load, resolve
-from steer.hooks import Add, Chain, Clamp, Early, FromLast, KeepNorm, LoopRelease, gate
+from steer.hooks import Add, Chain, Clamp, Early, FromLast, KeepNorm, LoopRelease, gate, sparse
 from steer.vectors import clamp_target, language_subspace
 
 
@@ -106,6 +107,11 @@ def refusal_pushes(spec) -> list[tuple[str, int, float]]:
     return [(kind, int(layer), float(weight)) for kind, layer, weight in items]
 
 
+def question_dir(data_dir, questions_dir) -> Path:
+    """Where the questions are: --questions-dir if given, else the kit's <data-dir>/validation."""
+    return Path(questions_dir) if questions_dir else Path(data_dir) / "validation"
+
+
 def reused_outputs(path: Path, first: int, n: int) -> list[str]:
     """The answers to questions first .. first+n-1 from an earlier run's pair file."""
     old = {r["question_idx"]: r["output"] for r in json.loads(path.read_text())["results"]}
@@ -126,16 +132,23 @@ def main() -> int:
                    help="take the source language's mean from this file instead of --acts")
     p.add_argument("--extra-acts", type=Path, nargs="+", default=[],
                    help="more mean files to merge in, e.g. neighbour languages for --away")
-    p.add_argument("--data-dir", type=Path, required=True)
+    p.add_argument("--data-dir", type=Path, default=None,
+                   help="the kit's data directory; questions are read from <data-dir>/validation")
+    p.add_argument("--questions-dir", type=Path, default=None,
+                   help="read the questions (<code>.txt) from here instead, e.g. a test split; "
+                        "overrides --data-dir")
     p.add_argument("--out", type=Path, default=Path("generations"))
     p.add_argument("--layers", type=int, nargs="+", default=None)
     p.add_argument("--strengths", type=float, nargs="+", default=[1.0])
     p.add_argument("--tag", default="",
                    help="suffix for configuration names, e.g. to mark a different activation file")
     p.add_argument("--method", default="diffmean",
-                   choices=["diffmean", "clamp", "gate", "learned"])
+                   choices=["diffmean", "clamp", "gate", "learned", "sparse"])
     p.add_argument("--rank", type=int, default=None,
                    help="clamp: number of language-subspace directions (default: all)")
+    p.add_argument("--dims", type=int, default=None,
+                   help="sparse: number of coordinates edited (those where the target and "
+                        "source means differ most)")
     p.add_argument("--prompt-mode", default="all", choices=["all", "last", "none"],
                    help="which prompt positions are edited")
     p.add_argument("--steps", type=int, default=None,
@@ -200,11 +213,14 @@ def main() -> int:
             p.error("--instructed does not steer; drop --layers and --target-table")
     elif (args.layers is None) == (args.target_table is None):
         p.error("give exactly one of --layers and --target-table")
+    if args.data_dir is None and args.questions_dir is None:
+        p.error("give --data-dir or --questions-dir")
+    questions_dir = question_dir(args.data_dir, args.questions_dir)
     sources = sorted({s for s, _ in pairs})
     first = args.first_question
     last = None if args.num_questions is None else first + args.num_questions
     questions = {src: qs[first:] for src, qs in
-                 load_questions(args.data_dir / "validation", sources, last).items()}
+                 load_questions(questions_dir, sources, last).items()}
     model_id = resolve(args.model)
     acts = args.acts / f"{model_id.split('/')[-1]}.pt" if args.acts.is_dir() else args.acts
     means = torch.load(acts)
@@ -221,7 +237,8 @@ def main() -> int:
         configs = [(f"instructed{tag}", lambda tgt: None)]
     elif args.target_table:
         table = json.loads(args.target_table.read_text())
-        defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "prompt_mode": "all",
+        defaults = {"method": "diffmean", "strength": 1.0, "rank": None, "dims": None,
+                    "prompt_mode": "all",
                     "steps": None, "fade": 0, "floor": 0.0, "away": {}, "release": None,
                     "fallback": [], "refuse": None, "refuse_steps": None, "refuse_from_last": False,
                     "refuse_learned": None, "learned": None, "keep_norm": False,
@@ -231,7 +248,8 @@ def main() -> int:
                     lambda tgt: per_target.get(tgt, defaults))]
     else:
         away = {k: float(v) for k, v in (item.split("=") for item in args.away)}
-        base = {"method": args.method, "rank": args.rank, "prompt_mode": args.prompt_mode,
+        base = {"method": args.method, "rank": args.rank, "dims": args.dims,
+                "prompt_mode": args.prompt_mode,
                 "steps": args.steps, "fade": args.fade, "floor": args.floor, "away": away,
                 "release": args.release,
                 "fallback": [parse_overrides(item) for item in args.fallback],
@@ -239,6 +257,7 @@ def main() -> int:
                 "refuse_from_last": args.refuse_from_last,
                 "refuse_learned": args.refuse_learned, "learned": args.learned, "keep_norm": args.keep_norm}
         suffix = ("" if args.rank is None else f"_r{args.rank}") \
+            + ("" if args.dims is None else f"_d{args.dims}") \
             + ("" if args.prompt_mode == "all" else f"_p{args.prompt_mode}") \
             + ("" if args.steps is None else f"_n{args.steps}") \
             + ("" if not args.fade else f"_f{args.fade}") \
@@ -331,6 +350,11 @@ def main() -> int:
             return {l: Add(delta[l], strength) for l in layers}
         if cfg["method"] == "learned":
             return {}  # the fitted correction alone, added in edits_for
+        if cfg["method"] == "sparse":
+            if not cfg["dims"]:
+                raise ValueError("method sparse needs dims (--dims K)")
+            return {l: sparse(src_means[src][l], means[tgt][l], int(cfg["dims"]), strength)
+                    for l in layers}
         if cfg["method"] == "gate":
             # A push away from a neighbour is a second gate, along the neighbour-to-target
             # direction: it only acts on states closer to the neighbour than the target mean.
@@ -378,10 +402,11 @@ def main() -> int:
                 outputs = generate(model, tok, prompts, max_new_tokens=args.max_new_tokens,
                                    batch_size=args.batch_size, **schedule)
             # Answers that end in a loop are generated again with each fallback setting in turn.
-            redone = []
+            redone, redone_q = [], set()
             for change in (cfg or {}).get("fallback", []):
                 again = [j for j, o in enumerate(outputs) if loop_onset(o) is not None]
                 redone.append(len(again))
+                redone_q.update(j + first for j in again)
                 if not again:
                     break
                 new = generate(model, tok, [prompts[j] for j in again],
@@ -398,7 +423,8 @@ def main() -> int:
             })
             note = f", {schedule['release'].released} released" if "release" in schedule else ""
             if redone:
-                note += f", redone {'+'.join(map(str, redone))}"
+                note += (f", redone {'+'.join(map(str, redone))}"
+                         f" (questions {' '.join(map(str, sorted(redone_q)))})")
             print(f"{name} [{i}/{len(pairs)}] {src}->{tgt}: {len(outputs)} generations{note}",
                   flush=True)
     return 0

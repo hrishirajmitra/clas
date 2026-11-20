@@ -67,6 +67,21 @@ def test_clamp_sets_subspace_coordinates_and_keeps_the_rest():
     assert torch.allclose(Clamp(basis, centre, target)(out), out, atol=1e-5)  # idempotent
 
 
+def test_sparse_moves_only_the_coordinates_where_the_means_differ_most():
+    from steer.hooks import sparse
+
+    src, tgt = torch.zeros(16), torch.zeros(16)
+    tgt[[3, 7, 11]] = torch.tensor([5.0, -4.0, 0.5])  # coordinate 11 differs least
+    hidden = torch.randn(2, 5, 16)
+    out = sparse(src, tgt, k=2)(hidden)
+    assert torch.equal(out[..., 3], torch.full((2, 5), 5.0))
+    assert torch.equal(out[..., 7], torch.full((2, 5), -4.0))
+    keep = [d for d in range(16) if d not in (3, 7)]
+    assert torch.equal(out[..., keep], hidden[..., keep])
+    half = sparse(src, tgt, k=2, strength=0.5)(hidden)
+    assert torch.allclose(half[..., 3], (hidden[..., 3] + 5.0) / 2)
+
+
 def test_schedule_limits_which_passes_are_edited(tiny_model):
     from steer.hooks import Add, intervene
 

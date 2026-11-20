@@ -49,6 +49,34 @@ class Clamp:
         return hidden + self.strength * (gap @ basis)
 
 
+class Sparse:
+    """Move a few fixed coordinates of h toward given values; leave every other one alone.
+
+    h[d] -> h[d] + strength * (values[d] - h[d]) for d in `dims`; with strength 1 those
+    coordinates are overwritten. Used with the K coordinates where the target and source
+    language means differ most (Zhong et al., arXiv 2510.07213).
+    """
+
+    def __init__(self, dims: torch.Tensor, values: torch.Tensor, strength: float = 1.0):
+        self.dims, self.values, self.strength = dims, values, strength
+
+    def __call__(self, hidden: torch.Tensor) -> torch.Tensor:
+        dims = self.dims.to(hidden.device)
+        values = self.values.to(device=hidden.device, dtype=hidden.dtype)
+        new = hidden.clone()
+        # lerp is exact at the ends: strength 1 overwrites with the values themselves.
+        new[..., dims] = torch.lerp(hidden[..., dims], values.expand_as(hidden[..., dims]),
+                                    self.strength)
+        return new
+
+
+def sparse(source_mean: torch.Tensor, target_mean: torch.Tensor, k: int,
+           strength: float = 1.0) -> Sparse:
+    """A `Sparse` edit on the k coordinates where the two means differ most."""
+    dims = (target_mean.float() - source_mean.float()).abs().topk(k).indices
+    return Sparse(dims, target_mean[dims], strength)
+
+
 def gate(source_mean: torch.Tensor, target_mean: torch.Tensor, strength: float = 1.0) -> Clamp:
     """Closed-loop version of difference-of-means steering for one layer.
 

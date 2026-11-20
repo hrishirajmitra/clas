@@ -1,0 +1,9 @@
+# Llama T2 at full scale with round forty-one's change. Table llama_v9fb: llama_v8fb with
+# Maltese's vector (layer 16, replacing the edit) fitted on tiny-aya's judge-filtered instructed
+# replies instead of Llama's own (/learned6); its fallbacks are unchanged. Only
+# Maltese's pairs are new; the other T2 answers come from the llama_v8fb run (--reuse).
+common --model llama --track t2 --max-new-tokens 1024 --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --target-table configs/targets/llama_v9fb.json --out $CLAS_OUT/final
+
+--pairs ar:mt de:mt en:mt es:mt fr:mt
+--pairs hi:mt ja:mt ko:mt ru:mt zh:mt
+--pairs ar:cs de:cs en:cs es:cs fr:cs hi:cs ja:cs ko:cs ru:cs zh:cs ar:el de:el en:el es:el fr:el hi:el ja:el ko:el ru:el zh:el ar:fa de:fa en:fa es:fa fr:fa hi:fa ja:fa ko:fa ru:fa zh:fa ar:no de:no en:no es:no fr:no hi:no ja:no ko:no ru:no zh:no ar:sw de:sw en:sw es:sw fr:sw hi:sw ja:sw ko:sw ru:sw zh:sw ar:th de:th en:th es:th fr:th hi:th ja:th ko:th ru:th zh:th ar:tr de:tr en:tr es:tr fr:tr hi:tr ja:tr ko:tr ru:tr zh:tr ar:uk de:uk en:uk es:uk fr:uk hi:uk ja:uk ko:uk ru:uk zh:uk ar:vi de:vi en:vi es:vi fr:vi hi:vi ja:vi ko:vi ru:vi zh:vi --reuse $CLAS_OUT/final/Llama-3.1-8B-Instruct/t2/table-llama_v8fb

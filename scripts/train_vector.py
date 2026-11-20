@@ -22,6 +22,10 @@ Judge-filtered teacher: --export DIR builds the replies (unless cached), writes 
 files (English request to target) under DIR/<model>/t2/teach and stops; scripts/judge.py
 DIR/<model>/t2 rates their relevance and language quality; --keep-rated DIR/<model>/t2/teach
 then fits only on replies rated 2 on both.
+
+Another model as the teacher: --teacher PREFIX... copies <PREFIX>-replies-<code>.json from that
+model's work directory (built with the same -n, so the requests are the same) instead of
+generating replies; the translated requests stay the student's own.
 Training pairs are (request in a source language, no instruction) -> instructed reply, and u is
 fitted by gradient descent on the reply tokens (end-of-turn included); the weights never change.
 """
@@ -76,6 +80,9 @@ def main() -> int:
                    help="build the replies, write them as pair files for the judge, then stop")
     p.add_argument("--keep-rated", type=Path, default=None,
                    help="the judged export directory: fit only on replies rated 2 for OR and LQ")
+    p.add_argument("--teacher", nargs="+", default=[], metavar="PREFIX",
+                   help="take the replies from another run instead of generating them: "
+                        "<PREFIX>-replies-<code>.json, the first prefix that has the target")
     args = p.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     stem = resolve(args.model).split("/")[-1]
@@ -116,7 +123,20 @@ def main() -> int:
                              max_new_tokens=args.reply_tokens, batch_size=args.gen_batch)
             return {str(i): t for i, t in enumerate(texts)
                     if t and is_lang(t, code) and loop_onset(t) is None}
-        replies[code] = cached(args.work / f"{stem}-replies-{code}.json", build_replies)
+        own = args.work / f"{stem}-replies-{code}.json"
+        if args.teacher and not own.exists():
+            # Another model's replies to the same requests (same -n, same seed, so the
+            # indices match); copied in so that --export and --keep-rated work as usual.
+            found = [Path(f"{t}-replies-{code}.json") for t in args.teacher]
+            found = [f for f in found if f.exists()]
+            if not found:
+                raise SystemExit(f"no teacher replies for {code} under {args.teacher}")
+            borrowed = json.loads(found[0].read_text())
+            if max(map(int, borrowed)) >= len(prompts):
+                raise SystemExit(f"{found[0]} was built from more requests than -n")
+            own.write_text(json.dumps(borrowed, ensure_ascii=False, indent=1))
+            print(f"{code}: replies taken from {found[0]}", flush=True)
+        replies[code] = cached(own, build_replies)
         print(f"{code}: {len(replies[code])} of {len(prompts)} instructed replies kept",
               flush=True)
         if args.keep_rated and not args.export:

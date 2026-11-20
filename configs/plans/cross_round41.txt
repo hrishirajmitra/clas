@@ -1,0 +1,17 @@
+# Round forty-one: fitted corrections taught by the other model. Llama's Maltese and Swahili
+# corrections were capped by its own instructed replies (round thirty-five: 42% and 56% rated 2),
+# while tiny-aya writes both well (0.974 and 0.970 in the full variant); Llama writes Thai well
+# (0.965, quality 0.95), tiny-aya's weakest target (0.921). Here each correction is fitted on the
+# other model's instructed replies to the same 320 requests (train_vector.py --teacher), judge-
+# filtered (rated 2 for relevance and quality), 4 epochs: Llama in $CLAS_OUT/learned6 (fits 16:0,
+# replacing the edit as Maltese's table setting does, and 20:0.75 on top of the default),
+# tiny-aya in $CLAS_OUT/learned-aya5 (20:1, Thai's table setting). Each target's three weakest
+# sources at full scale, questions 0 to 34, no fallbacks. Reference rows (tag r41ref) are the
+# tables' main settings; tiny-aya's is round forty's row 0 (tag r40).
+common --track t2 -k 35 --max-new-tokens 1024 --out $CLAS_OUT/learned-gen
+
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --pairs hi:mt ar:mt zh:mt --method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt --tag r41ref
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --pairs hi:sw ko:sw ja:sw --method gate --layers 16 18 20 --strengths 0.5 --tag r41ref
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --pairs hi:mt ar:mt zh:mt hi:sw ko:sw ja:sw --method learned --layers 16 --strengths 1 --learned $CLAS_OUT/learned6/Llama-3.1-8B-Instruct-learned-L16s0.pt --tag r41
+--model llama --acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos.pt --extra-acts $CLAS_OUT/acts/Llama-3.1-8B-Instruct-nobos-neighbours.pt --pairs hi:mt ar:mt zh:mt hi:sw ko:sw ja:sw --method diffmean --layers 20 --strengths 0.75 --learned $CLAS_OUT/learned6/Llama-3.1-8B-Instruct-learned-L20s0.75.pt --tag r41
+--model tiny-aya --acts $CLAS_OUT/acts/tiny-aya-global.pt --extra-acts $CLAS_OUT/acts/tiny-aya-global-neighbours.pt --pairs en:th ja:th ar:th --method diffmean --layers 20 --strengths 1 --learned $CLAS_OUT/learned-aya5/tiny-aya-global-learned-L20s1.pt --tag r41

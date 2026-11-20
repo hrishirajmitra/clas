@@ -1,0 +1,20 @@
+{
+  "default": {"method": "diffmean", "layers": [20], "strength": 0.75, "fallback": [{"method": "diffmean", "layers": [20], "strength": 0.5}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+  "targets": {
+    "ar": {"method": "gate", "layers": [20], "strength": 1},
+    "hi": {"method": "gate", "layers": [20], "strength": 1},
+    "ja": {"method": "gate", "layers": [20], "strength": 1},
+    "ko": {"method": "gate", "layers": [20], "strength": 1},
+    "ru": {"method": "gate", "layers": [20], "strength": 1},
+    "mt": {"method": "learned", "layers": [16], "strength": 1, "learned": "$CLAS_OUT/learned6/Llama-3.1-8B-Instruct-learned-L16s0.pt", "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "sw": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5, "fallback": [{"method": "diffmean", "layers": [20], "strength": 0.5}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "tr": {"method": "gate", "layers": [16, 18, 20], "strength": 0.5},
+    "fa": {"method": "gate", "layers": [16, 18, 20], "strength": 1, "away": {"prs": 0.5}},
+    "cs": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "vi": {"method": "gate", "layers": [16, 18, 20], "strength": 1},
+    "th": {"method": "gate", "layers": [20], "strength": 1},
+    "el": {"method": "gate", "layers": [20], "strength": 1},
+    "uk": {"method": "diffmean", "layers": [20], "strength": 0.75, "learned": "$CLAS_OUT/learned4/Llama-3.1-8B-Instruct-learned-L20s0.75.pt", "fallback": [{"method": "diffmean", "layers": [20], "strength": 0.5, "learned": null}, {"steps": 32, "fade": 32, "floor": 0.25}]},
+    "no": {"method": "learned", "layers": [16], "strength": 1, "learned": "$CLAS_OUT/learned2/Llama-3.1-8B-Instruct-learned-L16s0.pt", "fallback": [{"strength": 0.75}, {"steps": 32, "fade": 32, "floor": 0.25}]}
+  }
+}

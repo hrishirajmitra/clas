@@ -9,16 +9,17 @@ generating looping answers again and on fitted vectors (`docs/leaderboard.md`):
 
 - **strict:** one generation per answer, difference-of-means vectors only.
 - **full:** answers that end in a repetition loop are generated again with the table's fallback
-  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`,
-  and a correction fitted by the same script is added for Llama's Ukrainian and for tiny-aya's
-  Maltese, Thai, Persian, Swahili, Turkish, Norwegian and Hindi; both bonus tables add the
-  refusal correction fitted by `scripts/train_refusal.py`.
+  settings; Llama's Maltese and Norwegian use the vector fitted by `scripts/train_vector.py`
+  (Maltese's taught by tiny-aya's replies, round forty-one), and a correction fitted by the
+  same script is added for Llama's Ukrainian and for tiny-aya's Maltese, Thai, Persian, Swahili,
+  Turkish, Norwegian and Hindi; both bonus tables add the refusal correction fitted by
+  `scripts/train_refusal.py`.
 
 | model | track | strict table | LSS / RSS | full table | LSS / RSS |
 |---|---|---|---:|---|---:|
-| Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v8fb | **0.972** |
-| Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v8fb | **0.906** |
-| Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v8fb | **0.990** |
+| Llama | T1 (90 pairs) | llama_v5 | 0.964 | llama_v9fb | **0.972** |
+| Llama | T2 (100 pairs) | llama_v5 | 0.876 | llama_v9fb | **0.910** |
+| Llama | T3, Russian (19 pairs) | llama_v5 | 0.985 | llama_v9fb | **0.990** |
 | Llama | bonus (100 pairs) | llama_bonus_v3 | 0.889 | llama_bonus_rl | **0.988** |
 | tiny-aya | T1 | aya_v5 | 0.981 | aya_v7fb | **0.985** |
 | tiny-aya | T2 | aya_v5 | 0.951 | aya_v7fb | **0.975** |
@@ -30,10 +31,12 @@ Archives: `scripts/package_submission.sh clas-strict` and `clas-full` with the t
 (written to `$CLAS_OUT/submission/`, about 22 MB each).
 Plans: `configs/plans/final_strict.txt`, `full_v7fb.txt`, `full_bonus_fb.txt`,
 `full_aya_bonus_fb.txt`, `full_aya_bonus_v2.txt`, `full_llama_bonus_v2.txt`, `full_aya_v6.txt`,
-`full_aya_v7fb.txt`, `full_aya_bonus_nm15.txt`, `full_llama_v8fb.txt`. Weakest remaining
-targets: Llama Maltese (0.619) and Swahili (0.731); tiny-aya Thai (0.921) and Persian (0.943).
-aya_v7fb and llama_v8fb leave the Russian settings as they were, so their T3 answers are those
-of the aya_v5fb and llama_v7fb runs.
+`full_aya_v7fb.txt`, `full_aya_bonus_nm15.txt`, `full_llama_v8fb.txt`, `full_llama_v9fb.txt`.
+Weakest remaining targets: Llama Maltese (0.664) and Swahili (0.731); tiny-aya Thai (0.921)
+and Persian (0.943).
+aya_v7fb, llama_v8fb and llama_v9fb leave the Russian settings as they were, so their T3 answers
+are those of the aya_v5fb and llama_v7fb runs; llama_v9fb changes only Maltese, a T2 target, so
+its T1 answers are those of llama_v8fb.
 The v3 bonus tables take each target's refusal push from one of two full runs; each was then run
 as itself at full scale (`configs/plans/full_bonus_v3.txt`) and gave the same answers and scores.
 The bonus tables with the fitted refusal correction (round thirty-four) replace v3fb in the full
@@ -2179,3 +2182,100 @@ the aya_v7fb run, questions 0 to 34, no fallbacks:
   other targets' answers from the aya_v7fb run): Persian 0.943 to 0.948 (LFS 0.86 to 0.88, OR
   0.988 to 0.983), T2 0.975 to 0.976. That is below the +0.01 the tables need to change, so
   aya_v7fb stays in the full variant.
+
+## Archive: questions from any directory, pinned versions
+
+`scripts/run_steering.py` read the questions only from `<data-dir>/validation`; the test
+questions may sit elsewhere. `--questions-dir DIR` (files `<code>.txt`, as in the kit) now
+overrides that, and `run_track.sh` passes it on. The archive's `requirements.txt` pins the
+versions every run so far used (transformers 5.19.0, tokenizers 0.23.3, accelerate 1.15.0,
+huggingface_hub 2.2.0, safetensors 0.8.0; torch 2.10.x), since greedy answers can change with
+the library version. Both archives were rebuilt and checked with the questions in a separate
+directory and an empty data directory (`QUESTIONS_DIR=... scripts/slurm/check_archive.sbatch`):
+`clas-full` Llama T2 en:mt and tiny-aya T2 en:th, `clas-strict` Llama T1 en:ja and tiny-aya bonus
+de:ru, 32 of 32 answers identical to the full runs.
+
+`run_steering.py` now names the questions it generates again (`redone 2+1 (questions 0 5)`), and
+the archive check names the answers that differ, so a difference can be told apart from a
+regenerated answer, which the full run regenerated in a different batch. After round forty-one's
+promotion both archives were rebuilt and checked again: `clas-full` Llama T2 en:mt 8 of 8 and
+hi:mt 7 of 8 (the one difference, question 5, was regenerated), `clas-strict` tiny-aya T2 en:th
+8 of 8 with the questions in a separate directory.
+
+## Round forty-two: do the adopted changes hold on questions they were not chosen on?
+
+Most table changes were chosen on questions 0 to 34 and then confirmed on all 70, so the
+confirmation shares half its questions with the choice. `scripts/split_scores.py` scores two
+configurations of a full run on each half separately (LFS per answer with the kit's LID; OR and
+LQ from the judge's per-question ratings). Gain of the later table over the earlier one:
+
+| model | track | change | questions 0–34 | questions 35–69 |
+|---|---|---|---:|---:|
+| Llama | T1 | llama_v5 → llama_v7fb | +0.008 | +0.009 |
+| Llama | T2 | llama_v5 → llama_v7fb | +0.032 | +0.026 |
+| Llama | T2 | llama_v7fb → llama_v8fb (Ukrainian) | +0.001 | +0.001 |
+| tiny-aya | T1 | aya_v5fb → aya_v7fb (Hindi) | +0.001 | +0.000 |
+| tiny-aya | T2 | aya_v5 → aya_v5fb | +0.009 | +0.012 |
+| tiny-aya | T2 | aya_v5fb → aya_v7fb | +0.013 | +0.015 |
+
+- Every change holds on the second half, by about as much as on the first. The large target
+  gains repeat: Llama Maltese +0.136 / +0.144, Swahili +0.058 / +0.037; tiny-aya Maltese +0.107 /
+  +0.076, Thai +0.023 / +0.067.
+- The one mixed target is tiny-aya's Persian correction: −0.014 on the first half, +0.017 on the
+  second, about zero over all 70 (round forty). Nothing is reverted.
+
+## Round forty-one: corrections taught by the other model
+
+`configs/plans/cross_round41.txt`. Fitted corrections learn from the model's own instructed
+replies, and Llama's Maltese and Swahili replies are poor (round thirty-five: 42% and 56% rated
+2), while tiny-aya writes both well; Llama writes Thai well, tiny-aya's weakest target.
+`scripts/train_vector.py --teacher PREFIX` now takes another model's replies to the same 320
+requests (same seed, so the indices match) instead of generating them; the translated requests
+stay the student's own. Judge-filtered as before: 262 Maltese and 266 Swahili tiny-aya replies
+(`$CLAS_OUT/learned6`), 246 Thai Llama replies (`$CLAS_OUT/learned-aya5`) rated 2. Each target's
+three weakest sources at full scale, questions 0 to 34, no fallbacks:
+
+| model | target | sources | table setting | taught by the other model |
+|---|---|---|---:|---:|
+| Llama | mt | hi, ar, zh | 0.464 (layer-16 vector, own replies) | **0.551** (layer 16); 0.330 (on top of layer 20) |
+| Llama | sw | hi, ko, ja | **0.652** (gate) | 0.586 (layer 16); 0.496 (on top of layer 20) |
+| tiny-aya | th | en, ja, ar | **0.902** | 0.787 |
+
+- Maltese gains in quality and relevance (LQ 0.31 to 0.42, OR 0.45 to 0.51) and gives up some
+  language (LFS 0.97 to 0.91): the borrowed replies teach better Maltese than Llama's own.
+- Swahili and Thai lose. Many of tiny-aya's Thai answers taught by Llama stop after one opening
+  sentence ("there are many ways to..."): the teacher replies are cut at 192 tokens, and tiny-aya
+  copies their abrupt ends.
+
+Full scale (`configs/plans/full_llama_v9fb.txt`, table `llama_v9fb`: llama_v8fb with the Maltese
+vector from `$CLAS_OUT/learned6`; the other 90 pairs reused from llama_v8fb), all sources, 70
+questions, with fallbacks:
+
+| table | Maltese LFS | OR | LQ | LSS | T2 LSS |
+|---|---:|---:|---:|---:|---:|
+| llama_v8fb | 0.770 | 0.695 | 0.475 | 0.619 | 0.906 |
+| llama_v9fb | 0.806 | 0.681 | 0.552 | **0.664** | **0.910** |
+
+- Maltese +0.045 (questions 0 to 34: +0.052, 35 to 69: +0.036), OR −0.014: promoted, and the
+  full archive is rebuilt with it. The answers that fell back into the question's language (Hindi
+  under llama_v8fb) are now in Maltese, with headings and lists like tiny-aya's.
+
+## Round forty-three: a sparse edit for the strict variant
+
+`configs/plans/llama_round43.txt`. A hedge in case fitted vectors are not allowed: following
+Zhong et al. (arXiv 2510.07213), only the K coordinates of the residual state where the target
+and source means differ most are set to the target mean's values (`--method sparse --dims K`,
+`src/steer/hooks.py` `Sparse`). Llama's weakest strict T2 targets (Maltese, Swahili, Persian,
+Greek), each target's three weakest sources in the strict run, questions 0 to 34:
+
+| setting | LFS | OR | LQ | LSS |
+|---|---:|---:|---:|---:|
+| table llama_v5 (strict) | 0.771 | 0.711 | 0.607 | **0.689** |
+| sparse, layer 21, K=200 | 0.000 | 0.996 | 0.833 | 0.000 |
+| sparse, layer 21, K=400 | 0.043 | 0.936 | 0.633 | 0.115 |
+| sparse, layer 21, K=800 | 0.498 | 0.543 | 0.416 | 0.479 |
+| sparse, layer 16, K=400 | 0.029 | 0.698 | 0.435 | 0.077 |
+
+- With few coordinates the answers stay in the question's language; with 800 the language moves
+  but relevance and quality fall (Maltese 0.07). The paper's setting does not carry over to
+  these targets and to generation of long answers; the method is not kept.
